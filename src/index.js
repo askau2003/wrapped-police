@@ -17,15 +17,22 @@ const offenceOf = (state) => {
   return null;
 };
 
+const tracked = (guildId) => config.guildIds.size === 0 || config.guildIds.has(guildId);
+
 client.on(Events.VoiceStateUpdate, async (oldState, newState) => {
   const member = newState.member;
   if (!member || member.user.bot) return;
-  if (config.guildIds.size > 0 && !config.guildIds.has(newState.guild.id)) return;
+  if (!tracked(newState.guild.id)) return;
 
   trackVoiceState(oldState, newState);
 
   if (config.watch.has('idle')) onVoiceStateUpdate(oldState, newState);
 
+  await judge(newState);
+});
+
+async function judge(newState) {
+  const { member } = newState;
   const key = `${newState.guild.id}:${member.id}`;
   const offence = offenceOf(newState);
 
@@ -57,9 +64,9 @@ client.on(Events.VoiceStateUpdate, async (oldState, newState) => {
       if (stillOffending) await enforce(current, stillOffending);
     }, config.graceMs),
   });
-});
+}
 
-client.once(Events.ClientReady, (ready) => {
+client.once(Events.ClientReady, async (ready) => {
   console.log(
     `Logged in as ${ready.user.tag} — watch=${[...config.watch].join(',')} grace=${config.graceMs}ms idle=${config.idleMs}ms dryRun=${config.dryRun}`,
   );
@@ -67,6 +74,15 @@ client.once(Events.ClientReady, (ready) => {
   startTracker(ready);
   startLiveBoards(ready);
   registerCommands(ready).catch((err) => console.error('[commands] registration failed:', err));
+
+  // Members who were already muted before startup never send a voice update, so they'd escape forever.
+  for (const guild of ready.guilds.cache.values()) {
+    if (!tracked(guild.id)) continue;
+    for (const state of guild.voiceStates.cache.values()) {
+      if (!state.channelId || !state.member || state.member.user.bot) continue;
+      await judge(state).catch((err) => console.error('[startup] judging voice state failed:', err));
+    }
+  }
 });
 
 client.on(Events.InteractionCreate, handleInteraction);

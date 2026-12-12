@@ -67,7 +67,7 @@ Note that Discord's client sets *self-mute* whenever a user self-deafens, so `WA
 
 ## Behaviour
 
-- Triggers on any `VOICE_STATE_UPDATE` where the member is in a voice channel and self-muted/self-deafened — including joining while already muted.
+- Triggers on any `VOICE_STATE_UPDATE` where the member is in a voice channel and self-muted/self-deafened — including joining while already muted. Members who are already muted when the bot starts are picked up at startup.
 - Bots are ignored.
 - Server-side mutes/deafens applied by moderators are ignored; only the member's own `self_mute` / `self_deaf` counts.
 - With `GRACE_MS > 0` the state is re-read when the timer fires, so unmuting in time, or moving to an exempt channel, cancels the action.
@@ -95,10 +95,11 @@ The bot logs voice time, self-mute/deafen intervals, silence beyond `IDLE_MS` an
 
 ### `/timefarm live`
 
-Posts a board in the current channel showing everyone with a running timer (self-muted, self-deafened, or silent in the channel the bot watches) and a live countdown to their disconnect. The countdowns are Discord timestamps, so they tick in everyone's client without the bot editing every second. The bot only edits the board when something changes, at most every 10 seconds.
+Posts a board in the current channel showing everyone with a running timer (self-muted, self-deafened, or silent in the channel the bot watches) and a `m:ss` countdown to their disconnect. While anyone has a timer running, the bot edits the board every 5 seconds. When nobody does, it stays quiet.
 
+- Members show as muted or deafened whenever they are, even if their silence clock runs out first.
 - One board per server. Running the command again moves it and deletes the old one.
-- The board survives restarts. If its message or channel is deleted, the bot stops updating it.
+- The board survives restarts. If its message or channel is deleted, or the bot loses access, it stops updating it.
 - Mute/deafen timers only exist when `GRACE_MS > 0`.
 
 ## Start with `DRY_RUN=true`

@@ -5,9 +5,8 @@ import { graceTimers } from './enforce.js';
 import { silenceDeadlines } from './idle.js';
 
 const TICK_MS = 5_000;
-const MIN_EDIT_GAP_MS = 10_000;
-// Every word spoken pushes a silence deadline; only re-render when it moves noticeably.
-const DEADLINE_BUCKET_MS = 15_000;
+// Slightly under TICK_MS so interval jitter never skips a tick.
+const MIN_EDIT_GAP_MS = 4_000;
 const MAX_ROWS = 20;
 
 const KINDS = {
@@ -33,35 +32,43 @@ const q = {
 };
 
 const lastRender = new Map();
+const inFlight = new Set();
+
+const remaining = (deadline, now) => Math.max(0, Math.ceil((deadline - now) / 1000));
+const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 function timers(guild, now) {
   const soonest = new Map();
-  const offer = (userId, kind, deadline) => {
+  const offer = (userId, deadline) => {
     const current = soonest.get(userId);
-    if (!current || deadline < current.deadline) soonest.set(userId, { userId, kind, deadline });
+    if (!current || deadline < current.deadline) soonest.set(userId, { userId, deadline });
   };
 
   for (const [key, grace] of graceTimers) {
     const [guildId, userId] = key.split(':');
     if (guildId !== guild.id) continue;
-    offer(userId, guild.voiceStates.cache.get(userId)?.selfDeaf ? 'deaf' : 'mute', grace.deadline);
+    offer(userId, grace.deadline);
   }
 
   const silence = config.watch.has('idle') ? silenceDeadlines(guild) : { channelId: null, deadlines: [] };
-  for (const { userId, deadline } of silence.deadlines) offer(userId, 'silence', deadline);
+  for (const { userId, deadline } of silence.deadlines) offer(userId, deadline);
 
-  const rows = [...soonest.values()].sort((a, b) => a.deadline - b.deadline);
-  const signature = JSON.stringify([
-    silence.channelId,
-    rows.map((r) => [r.userId, r.kind, r.deadline <= now ? 'due' : Math.round(r.deadline / DEADLINE_BUCKET_MS)]),
-  ]);
+  // The label follows what the member is doing, even when the silence clock happens to run out first.
+  const rows = [...soonest.values()]
+    .map((r) => {
+      const vs = guild.voiceStates.cache.get(r.userId);
+      return { ...r, kind: vs?.selfDeaf ? 'deaf' : vs?.selfMute ? 'mute' : 'silence' };
+    })
+    .sort((a, b) => a.deadline - b.deadline);
+  const signature = JSON.stringify([silence.channelId, rows.map((r) => [r.userId, r.kind, remaining(r.deadline, now)])]);
   return { rows, silenceChannelId: silence.channelId, signature };
 }
 
 function render({ rows, silenceChannelId }, now) {
   const lines = rows.slice(0, MAX_ROWS).map(({ userId, kind, deadline }) => {
     const { emoji, label } = KINDS[kind];
-    const when = deadline <= now ? 'på vej ud 🚜' : `ude <t:${Math.ceil(deadline / 1000)}:R>`;
+    const left = remaining(deadline, now);
+    const when = left <= 0 ? 'på vej ud 🚜' : `ude om **${clock(left)}**`;
     return `${emoji} <@${userId}> ${label} — ${when}`;
   });
   if (rows.length > MAX_ROWS) lines.push(`… og ${rows.length - MAX_ROWS} mere`);
@@ -79,19 +86,23 @@ function render({ rows, silenceChannelId }, now) {
     .setTimestamp(now);
 }
 
-const isGone = (err) =>
-  [RESTJSONErrorCodes.UnknownMessage, RESTJSONErrorCodes.UnknownChannel, RESTJSONErrorCodes.MissingAccess].includes(
-    err?.code,
-  );
+const GONE = new Set([
+  RESTJSONErrorCodes.UnknownMessage,
+  RESTJSONErrorCodes.UnknownChannel,
+  RESTJSONErrorCodes.MissingAccess,
+  RESTJSONErrorCodes.MissingPermissions,
+]);
+const isGone = (err) => GONE.has(err?.code);
 
 async function refresh(client, { guild_id: guildId, channel_id: channelId, message_id: messageId }, now) {
   const guild = client.guilds.cache.get(guildId);
-  if (!guild) return;
+  if (!guild || inFlight.has(guildId)) return;
   const state = timers(guild, now);
   const last = lastRender.get(guildId);
   if (last && (last.signature === state.signature || now - last.at < MIN_EDIT_GAP_MS)) return;
   lastRender.set(guildId, { signature: state.signature, at: now });
 
+  inFlight.add(guildId);
   try {
     const channel = guild.channels.cache.get(channelId) ?? (await guild.channels.fetch(channelId));
     await channel.messages.edit(messageId, { embeds: [render(state, now)], allowedMentions: { parse: [] } });
@@ -103,6 +114,8 @@ async function refresh(client, { guild_id: guildId, channel_id: channelId, messa
     } else {
       console.error(`[live] could not update board in ${guildId}:`, err.message);
     }
+  } finally {
+    inFlight.delete(guildId);
   }
 }
 
