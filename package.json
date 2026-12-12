@@ -8,12 +8,13 @@
     "start": "node src/index.js"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
   },
   "license": "MIT",
   "dependencies": {
     "@discordjs/voice": "^0.19.2",
     "@snazzah/davey": "^0.2.0",
+    "better-sqlite3": "^12.11.1",
     "discord.js": "^14.16.3"
   }
 }

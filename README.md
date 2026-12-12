@@ -15,21 +15,21 @@ Every bust gets posted to a webhook channel, so the whole server can see who got
 1. Create an application at <https://discord.com/developers/applications>.
 2. In the **Bot** tab:
    - Click **Reset Token** and copy the token into `DISCORD_TOKEN`.
-   - Under *Privileged Gateway Intents*, turn on **Server Members Intent**. Leave **Presence Intent** and **Message Content Intent** off. The bot doesn't use them.
+   - Under *Privileged Gateway Intents*, turn on **Server Members Intent**. It is also used to resolve role members for `/dashboard rolle`. Leave **Presence Intent** and **Message Content Intent** off. The bot doesn't use them.
    - Leave **Requires OAuth2 Code Grant** off, or the invite link fails.
 3. In the **OAuth2 → URL Generator** tab:
-   - Under *Scopes*, tick **bot** only.
+   - Under *Scopes*, tick **bot** and **applications.commands** (for `/dashboard`).
    - Under *Bot Permissions*, tick:
 
      | Permission | Section | Needed for |
      | --- | --- | --- |
      | **Move Members** | Voice | Disconnecting members. Always required. |
-     | **View Channels** | General | `idle`: seeing the voice channels so the bot can join one. |
-     | **Connect** | Voice | `idle`: joining the channel to hear who is speaking. |
+     | **View Channels** | General | `idle` and silence stats: seeing the voice channels so the bot can join one. |
+     | **Connect** | Voice | `idle` and silence stats: joining the channel to hear who is speaking. |
 
-   - Open the generated URL and pick your server. You can also build the URL yourself: `https://discord.com/oauth2/authorize?client_id=<APPLICATION_ID>&scope=bot&permissions=17826816`
+   - Open the generated URL and pick your server. You can also build the URL yourself: `https://discord.com/oauth2/authorize?client_id=<APPLICATION_ID>&scope=bot+applications.commands&permissions=17826816`
 
-   The bot doesn't need **Speak**, because it joins muted. It doesn't need **Administrator** either. Channel-level overrides that deny any of these permissions stop the bot in that channel.
+   The bot doesn't need **Speak**, because it joins muted. It doesn't need **Administrator** either, and `/dashboard` needs no extra permissions because it answers through the interaction rather than posting in the channel. Members need **Use Application Commands** (on by default) to run it. Channel-level overrides that deny any of these permissions stop the bot in that channel.
 4. Make sure the bot's highest role sits **above** everyone it should be able to act on — Discord's role hierarchy is enforced server-side regardless of permissions.
 5. Create a webhook in the channel you want the log in (*Channel → Integrations → Webhooks*).
 
@@ -40,7 +40,7 @@ npm install
 npm start
 ```
 
-On NixOS: `nix-shell` gives you Node 22 before running `npm install`.
+Requires Node 20+. On NixOS: `nix-shell` gives you Node 22 before running `npm install`.
 
 The code reads plain environment variables, so load `.env` however you prefer — `node --env-file=.env src/index.js` on Node 20.6+, `set -a && . ./.env && set +a`, or systemd's `EnvironmentFile=`.
 
@@ -59,6 +59,7 @@ The code reads plain environment variables, so load `.env` however you prefer �
 | `GRACE_MS` | `0` | `0` is instant. Otherwise the member gets this many ms to unmute. |
 | `DRY_RUN` | `false` | Log the decision without acting. |
 | `REASON` | see `.env.example` | Audit-log reason. |
+| `DB_PATH` | `./data/wrapped-police.db` | SQLite file for `/dashboard` statistics. |
 
 Note that Discord's client sets *self-mute* whenever a user self-deafens, so `WATCH=mute` alone already catches deafened users.
 
@@ -77,6 +78,15 @@ Discord only tells a bot who is speaking in the voice channel the bot itself is 
 - The silence clock starts when the member joins, or when the bot arrives — nobody is punished for time the bot couldn't hear them.
 - Members in other channels are not checked for silence (the mute/deaf rules still apply everywhere).
 - The bot is visible in the channel it watches.
+
+## `/dashboard`
+
+The bot logs voice time, self-mute/deafen intervals, silence beyond `IDLE_MS` and disconnects to a local SQLite database (`DB_PATH`). `/dashboard` shows the result as a public embed. Pass `bruger` or `rolle` to limit it to one user or the members of a role.
+
+- With `GUILD_IDS` set, the command is registered per server and appears immediately. Otherwise it is registered globally, which can take a while.
+- A disconnect only counts once Discord confirms the member left voice, so `DRY_RUN` and failed disconnects never count.
+- Silence is only measured in the channel the bot sits in (see above), so it needs `idle` in `WATCH`.
+- Open intervals survive a restart if the member is still in the same state. Otherwise they are closed at the last 30-second heartbeat.
 
 ## Start with `DRY_RUN=true`
 

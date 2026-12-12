@@ -1,7 +1,9 @@
 import { Client, Events, GatewayIntentBits } from 'discord.js';
-import { config } from './config.js';
-import { enforce, isExempt } from './enforce.js';
+import { config, isExempt } from './config.js';
+import { enforce } from './enforce.js';
 import { onVoiceStateUpdate, startIdleWatch } from './idle.js';
+import { registerCommands, handleInteraction } from './commands.js';
+import { startTracker, stopTracker, trackVoiceState } from './tracker.js';
 
 const client = new Client({
   intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildMembers],
@@ -20,6 +22,8 @@ client.on(Events.VoiceStateUpdate, async (oldState, newState) => {
   const member = newState.member;
   if (!member || member.user.bot) return;
   if (config.guildIds.size > 0 && !config.guildIds.has(newState.guild.id)) return;
+
+  trackVoiceState(oldState, newState);
 
   if (config.watch.has('idle')) onVoiceStateUpdate(oldState, newState);
 
@@ -60,9 +64,17 @@ client.once(Events.ClientReady, (ready) => {
     `Logged in as ${ready.user.tag} — watch=${[...config.watch].join(',')} grace=${config.graceMs}ms idle=${config.idleMs}ms dryRun=${config.dryRun}`,
   );
   if (config.watch.has('idle')) startIdleWatch(ready);
+  startTracker(ready);
+  registerCommands(ready).catch((err) => console.error('[commands] registration failed:', err));
 });
 
-process.on('SIGINT', () => client.destroy().finally(() => process.exit(0)));
-process.on('SIGTERM', () => client.destroy().finally(() => process.exit(0)));
+client.on(Events.InteractionCreate, handleInteraction);
+
+const shutdown = () => {
+  stopTracker();
+  client.destroy().finally(() => process.exit(0));
+};
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);
 
 await client.login(config.token);

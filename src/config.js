@@ -46,3 +46,8 @@ export const config = {
   dryRun: bool(process.env.DRY_RUN, false),
   reason: process.env.REASON ?? 'Farming voice hours for Discord Wrapped',
 };
+
+export const isExempt = (member, channelId) =>
+  config.exemptUserIds.has(member.id) ||
+  config.exemptChannelIds.has(channelId) ||
+  member.roles.cache.some((role) => config.exemptRoleIds.has(role.id));

@@ -1,7 +1,7 @@
 import { ChannelType } from 'discord.js';
 import { getVoiceConnection, joinVoiceChannel, VoiceConnectionStatus } from '@discordjs/voice';
-import { config } from './config.js';
-import { enforce, isExempt } from './enforce.js';
+import { config, isExempt } from './config.js';
+import { enforce } from './enforce.js';
 import { logEvent } from './webhook.js';
 
 const TICK_MS = 30_000;

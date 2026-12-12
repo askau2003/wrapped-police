@@ -1,11 +1,7 @@
 import { PermissionFlagsBits } from 'discord.js';
 import { config } from './config.js';
+import { clearPendingKick, markPendingKick } from './tracker.js';
 import { logEvent } from './webhook.js';
-
-export const isExempt = (member, channelId) =>
-  config.exemptUserIds.has(member.id) ||
-  config.exemptChannelIds.has(channelId) ||
-  member.roles.cache.some((role) => config.exemptRoleIds.has(role.id));
 
 export async function enforce(state, offence) {
   const member = state.member;
@@ -21,10 +17,13 @@ export async function enforce(state, offence) {
     return;
   }
 
+  // Marked before the call: the gateway's leave event can arrive before disconnect() resolves.
+  markPendingKick(state, offence);
   try {
     await member.voice.disconnect(`${config.reason}: ${offence}`);
     await logEvent({ level: 'acted', title: `🚜 Hour farmer caught — disconnected (${offence})`, member, channel });
   } catch (error) {
+    clearPendingKick(state);
     await logEvent({ level: 'error', title: 'Failed to disconnect', member, channel, details: error.message });
   }
 }
