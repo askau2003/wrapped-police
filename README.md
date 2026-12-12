@@ -6,7 +6,7 @@ Do you know a guy who joins voice, hits mute, and just… sits there? Not talkin
 
 This bot is for him.
 
-The second someone self-mutes or self-deafens, wrapped-police pulls them out of the voice channel. No silent AFK, no deafened grinding, no inflated Wrapped. Want the hours? Actually be there.
+Stay self-muted, self-deafened or silent for 10 minutes and wrapped-police pulls you out of the voice channel. No silent AFK, no deafened grinding, no inflated Wrapped. Want the hours? Actually be there.
 
 Every bust gets posted to a webhook channel, so the whole server can see who got caught farming.
 
@@ -51,12 +51,12 @@ The code reads plain environment variables, so load `.env` however you prefer �
 | `DISCORD_TOKEN` | — | **Required.** Bot token. |
 | `WEBHOOK_URL` | empty | Webhook for action logs. Empty = console only. |
 | `WATCH` | `mute,deaf,idle` | Which states trigger the action. `idle` = hasn't talked for `IDLE_MS`. |
-| `IDLE_MS` | `300000` | How long a member may stay silent before being disconnected. |
+| `IDLE_MS` | `600000` | How long a member may stay silent before being disconnected. |
 | `GUILD_IDS` | empty | Comma-separated server IDs to act in. Empty = all. |
 | `EXEMPT_ROLE_IDS` | empty | Roles that are never touched. |
 | `EXEMPT_USER_IDS` | empty | Users that are never touched. |
 | `EXEMPT_CHANNEL_IDS` | empty | Voice channels where muting is fine (AFK, meeting rooms). |
-| `GRACE_MS` | `0` | `0` is instant. Otherwise the member gets this many ms to unmute. |
+| `GRACE_MS` | `600000` | `0` is instant. Otherwise the member gets this many ms to unmute. |
 | `DRY_RUN` | `false` | Log the decision without acting. |
 | `REASON` | see `.env.example` | Audit-log reason. |
 | `DB_PATH` | `./data/wrapped-police.db` | SQLite file for `/timefarm` statistics. |
@@ -93,4 +93,4 @@ The bot logs voice time, self-mute/deafen intervals, silence beyond `IDLE_MS` an
 
 ## Start with `DRY_RUN=true`
 
-The bot fires on every mute press, so see who would get caught before you unleash it: run with `DRY_RUN=true`, read the webhook log, add exemptions for AFK channels and staff roles, then switch it off.
+See who would get caught before you unleash it: run with `DRY_RUN=true`, read the webhook log, add exemptions for AFK channels and staff roles, then switch it off.
