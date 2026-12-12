@@ -49,7 +49,12 @@ db.exec(`
     guild_id TEXT    NOT NULL,
     user_id  TEXT    NOT NULL,
     reason   TEXT    NOT NULL CHECK (reason IN ('mute', 'deaf', 'idle')),
-    at       INTEGER NOT NULL
+    at       INTEGER NOT NULL,
+    dry_run  INTEGER NOT NULL DEFAULT 0
   );
   CREATE INDEX IF NOT EXISTS idx_enforcements_guild_user ON enforcements (guild_id, user_id);
 `);
+
+if (!db.prepare('PRAGMA table_info(enforcements)').all().some((c) => c.name === 'dry_run')) {
+  db.exec('ALTER TABLE enforcements ADD COLUMN dry_run INTEGER NOT NULL DEFAULT 0');
+}

@@ -1,6 +1,6 @@
 import { Client, Events, GatewayIntentBits } from 'discord.js';
 import { config, isExempt } from './config.js';
-import { enforce } from './enforce.js';
+import { clearDryRunCatch, enforce } from './enforce.js';
 import { onVoiceStateUpdate, startIdleWatch } from './idle.js';
 import { registerCommands, handleInteraction } from './commands.js';
 import { startTracker, stopTracker, trackVoiceState } from './tracker.js';
@@ -31,6 +31,7 @@ client.on(Events.VoiceStateUpdate, async (oldState, newState) => {
   const offence = offenceOf(newState);
 
   if (!offence) {
+    clearDryRunCatch(newState.guild.id, member.id);
     const timer = pending.get(key);
     if (timer) {
       clearTimeout(timer);

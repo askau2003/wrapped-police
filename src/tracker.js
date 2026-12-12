@@ -23,7 +23,7 @@ const q = {
   beatSessions: db.prepare('UPDATE voice_sessions SET last_seen = ? WHERE ended_at IS NULL AND guild_id IN (SELECT value FROM json_each(?))'),
   beatIntervals: db.prepare('UPDATE state_intervals SET last_seen = ? WHERE ended_at IS NULL AND guild_id IN (SELECT value FROM json_each(?))'),
   insertSilence: db.prepare('INSERT INTO silence_spans (guild_id, user_id, started_at, ended_at) VALUES (?, ?, ?, ?)'),
-  insertEnforcement: db.prepare('INSERT INTO enforcements (guild_id, user_id, reason, at) VALUES (?, ?, ?, ?)'),
+  insertEnforcement: db.prepare('INSERT INTO enforcements (guild_id, user_id, reason, at, dry_run) VALUES (?, ?, ?, ?, ?)'),
 };
 
 // Discord sets self_mute whenever you deafen, so a deafened member counts as 'deaf' only.
@@ -47,11 +47,23 @@ const forceClose = db.transaction((guildId, userId, at) => {
 
 const pendingKicks = new Map();
 
+const reasonOf = (state, offence) => (!String(offence).startsWith('self-') ? 'idle' : state.selfDeaf ? 'deaf' : 'mute');
+
 // Only counted once Discord confirms the member left voice, so a disconnect that silently fails never counts.
 export function markPendingKick(state, offence) {
-  const reason = !String(offence).startsWith('self-') ? 'idle' : state.selfDeaf ? 'deaf' : 'mute';
-  pendingKicks.set(`${state.guild.id}:${state.id}`, { reason, expires: Date.now() + KICK_MARKER_TTL_MS });
+  pendingKicks.set(`${state.guild.id}:${state.id}`, { reason: reasonOf(state, offence), expires: Date.now() + KICK_MARKER_TTL_MS });
 }
+
+export function recordDryRunKick(state, offence) {
+  try {
+    q.insertEnforcement.run(state.guild.id, state.id, reasonOf(state, offence), Date.now(), 1);
+  } catch (err) {
+    console.error('[tracker] recordDryRunKick failed:', err);
+  }
+}
+
+// Exempt members and channels are allowed to mute, so their time would skew the farming numbers.
+const counted = (vs) => !!vs.channelId && !(vs.member && isExempt(vs.member, vs.channelId));
 
 export function clearPendingKick(state) {
   pendingKicks.delete(`${state.guild.id}:${state.id}`);
@@ -126,7 +138,7 @@ export function trackVoiceState(oldState, newState) {
     if (oldState.channelId && !newState.channelId) {
       const marker = pendingKicks.get(key);
       pendingKicks.delete(key);
-      if (marker && marker.expires > now) q.insertEnforcement.run(guildId, userId, marker.reason, now);
+      if (marker && marker.expires > now) q.insertEnforcement.run(guildId, userId, marker.reason, now, 0);
     }
 
     const watched = watchedChannel(guildId);
@@ -136,7 +148,7 @@ export function trackVoiceState(oldState, newState) {
       closeSilence(key, now);
     }
 
-    applyState(guildId, userId, !!newState.channelId, !!newState.selfMute, !!newState.selfDeaf, now);
+    applyState(guildId, userId, counted(newState), !!newState.selfMute, !!newState.selfDeaf, now);
   } catch (err) {
     console.error('[tracker] trackVoiceState failed:', err);
   }
@@ -161,7 +173,7 @@ function reconcile(client) {
   const live = new Set();
   for (const id of healthy) {
     for (const vs of client.guilds.cache.get(id).voiceStates.cache.values()) {
-      if (!vs.channelId || vs.member?.user?.bot) continue;
+      if (!counted(vs) || vs.member?.user?.bot) continue;
       live.add(`${id}:${vs.id}`);
       applyState(id, vs.id, true, !!vs.selfMute, !!vs.selfDeaf, now);
     }

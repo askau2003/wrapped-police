@@ -1,6 +1,6 @@
 import { InteractionContextType, MessageFlags, SlashCommandBuilder } from 'discord.js';
 import { config } from './config.js';
-import { buildDashboard } from './dashboard.js';
+import { buildDashboard, PERIODS } from './dashboard.js';
 
 const COMMAND_NAME = 'timefarm';
 
@@ -9,6 +9,12 @@ const dashboardCommand = new SlashCommandBuilder()
   .setDescription('Vis voice-statistik fra Wrapped Police')
   .addUserOption((o) => o.setName('bruger').setDescription('Vis kun for én bruger'))
   .addRoleOption((o) => o.setName('rolle').setDescription('Vis kun for medlemmer med en rolle'))
+  .addStringOption((o) =>
+    o
+      .setName('periode')
+      .setDescription('Tidsperiode (standard: altid)')
+      .addChoices(...['24h', '7d', '30d', 'year'].map((value) => ({ name: PERIODS[value].label, value }))),
+  )
   .setContexts(InteractionContextType.Guild)
   .toJSON();
 
@@ -68,7 +74,8 @@ export async function handleInteraction(interaction) {
       userIds = await roleMemberIds(guild, guild.roles.cache.get(role.id) ?? role);
     }
 
-    const embed = buildDashboard({ guild, scope, userIds });
+    const periodKey = interaction.options.getString('periode') ?? 'all';
+    const embed = buildDashboard({ guild, scope, userIds, periodKey });
     await interaction.editReply({ embeds: [embed], allowedMentions: { parse: [] } });
   } catch (err) {
     console.error(`[commands] /${COMMAND_NAME} failed:`, err);

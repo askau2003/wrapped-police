@@ -81,10 +81,13 @@ Discord only tells a bot who is speaking in the voice channel the bot itself is 
 
 ## `/timefarm`
 
-The bot logs voice time, self-mute/deafen intervals, silence beyond `IDLE_MS` and disconnects to a local SQLite database (`DB_PATH`). `/timefarm` shows the result as a public embed. Pass `bruger` or `rolle` to limit it to one user or the members of a role.
+The bot logs voice time, self-mute/deafen intervals, silence beyond `IDLE_MS` and disconnects to a local SQLite database (`DB_PATH`). `/timefarm` shows the result as a public embed: a *Most wanted* leaderboard ranked by disconnects, and how much of the server's voice time was farmed. Pass `bruger` for one member's rap sheet (rank, disconnects, last bust, Wrapped time vs. real time), `rolle` to limit the leaderboard to a role, and `periode` for the last 24 hours, 7 days, 30 days or this year.
 
+- Farmed time is time spent self-muted, self-deafened or silent beyond `IDLE_MS`. Real time is voice time minus farmed time.
+- Exempt users, roles and channels are not tracked, since they are allowed to mute.
+- With `DRY_RUN` the would-be disconnects are counted too (once per mute/deafen, not on every voice update), so the leaderboard fills up during the trial.
 - With `GUILD_IDS` set, the command is registered per server and appears immediately. Otherwise it is registered globally, which can take a while.
-- A disconnect only counts once Discord confirms the member left voice, so `DRY_RUN` and failed disconnects never count.
+- Outside `DRY_RUN`, a disconnect only counts once Discord confirms the member left voice, so failed disconnects never count.
 - Silence is only measured in the channel the bot sits in (see above), so it needs `idle` in `WATCH`.
 - Open intervals survive a restart if the member is still in the same state. Otherwise they are closed at the last 30-second heartbeat.
 

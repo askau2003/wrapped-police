@@ -1,46 +1,52 @@
 import { db } from './db.js';
 
-export function getStats(guildId, userIds = null, now = Date.now()) {
-  const filtered = Array.isArray(userIds);
-  const where = (extra = '') =>
-    `guild_id = @guild${filtered ? ' AND user_id IN (SELECT value FROM json_each(@users))' : ''}${extra}`;
-  const params = { guild: guildId, now };
-  if (filtered) params.users = JSON.stringify(userIds);
+const clipped = '(MIN(COALESCE(ended_at, @now), @now) - MAX(started_at, @since))';
+const overlaps = 'guild_id = @guild AND COALESCE(ended_at, @now) > @since AND started_at < @now';
 
-  const dur = '(COALESCE(ended_at, @now) - started_at)';
-  const one = (sql) => db.prepare(sql).get(params);
+const q = {
+  vc: db.prepare(`SELECT user_id, SUM(${clipped}) AS ms FROM voice_sessions WHERE ${overlaps} GROUP BY user_id`),
+  intervals: db.prepare(
+    `SELECT user_id, kind, SUM(${clipped}) AS ms FROM state_intervals WHERE ${overlaps} GROUP BY user_id, kind`,
+  ),
+  silence: db.prepare(`SELECT user_id, SUM(${clipped}) AS ms FROM silence_spans WHERE ${overlaps} GROUP BY user_id`),
+  busts: db.prepare(
+    `SELECT user_id, reason, COUNT(*) AS n, MAX(at) AS last FROM enforcements
+     WHERE guild_id = @guild AND at >= @since AND at <= @now GROUP BY user_id, reason`,
+  ),
+  since: db.prepare('SELECT MIN(started_at) AS v FROM voice_sessions WHERE guild_id = ?'),
+};
 
-  const interval = (kind) => {
-    const k = `kind = '${kind}'`;
-    return {
-      total: one(`SELECT COALESCE(SUM(${dur}), 0) AS v FROM state_intervals WHERE ${where(` AND ${k}`)}`).v,
-      longest: one(
-        `SELECT user_id AS userId, ${dur} AS ms FROM state_intervals WHERE ${where(` AND ${k}`)} ORDER BY ms DESC LIMIT 1`,
-      ) ?? null,
-      // Only finished intervals: a still-running mute has no final length yet.
-      shortest: one(
-        `SELECT user_id AS userId, ${dur} AS ms FROM state_intervals WHERE ${where(` AND ${k} AND ended_at IS NOT NULL`)} ORDER BY ms ASC LIMIT 1`,
-      ) ?? null,
-    };
+const blank = () => ({
+  vc: 0,
+  mute: 0,
+  deaf: 0,
+  silence: 0,
+  busts: { mute: 0, deaf: 0, idle: 0 },
+  lastBust: null,
+});
+
+export function getUserStats(guildId, { since = 0, now = Date.now() } = {}) {
+  const params = { guild: guildId, since, now };
+  const users = new Map();
+  const get = (id) => {
+    if (!users.has(id)) users.set(id, blank());
+    return users.get(id);
   };
 
-  const enforcements = { mute: 0, deaf: 0, idle: 0 };
-  for (const row of db
-    .prepare(`SELECT reason, COUNT(*) AS n FROM enforcements WHERE ${where()} GROUP BY reason`)
-    .all(params)) {
-    enforcements[row.reason] = row.n;
+  for (const r of q.vc.all(params)) get(r.user_id).vc = r.ms;
+  for (const r of q.intervals.all(params)) get(r.user_id)[r.kind] = r.ms;
+  for (const r of q.silence.all(params)) get(r.user_id).silence = r.ms;
+  for (const r of q.busts.all(params)) {
+    const u = get(r.user_id);
+    u.busts[r.reason] = r.n;
+    if (!u.lastBust || r.last > u.lastBust.at) u.lastBust = { at: r.last, reason: r.reason };
   }
 
-  const silence = one(
-    `SELECT COALESCE(SUM(ended_at - started_at), 0) AS total, COUNT(*) AS spans FROM silence_spans WHERE ${where()}`,
-  );
-
-  return {
-    vcTotal: one(`SELECT COALESCE(SUM(${dur}), 0) AS v FROM voice_sessions WHERE ${where()}`).v,
-    mute: interval('mute'),
-    deaf: interval('deaf'),
-    silence: { total: silence.total, spans: silence.spans },
-    enforcements,
-    trackingSince: db.prepare('SELECT MIN(started_at) AS v FROM voice_sessions WHERE guild_id = ?').get(guildId).v,
-  };
+  for (const u of users.values()) {
+    u.farmed = u.mute + u.deaf + u.silence;
+    u.bustTotal = u.busts.mute + u.busts.deaf + u.busts.idle;
+  }
+  return users;
 }
+
+export const trackingSince = (guildId) => q.since.get(guildId).v;
