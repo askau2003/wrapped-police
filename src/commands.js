@@ -2,7 +2,7 @@ import { InteractionContextType, MessageFlags, SlashCommandBuilder } from 'disco
 import { config } from './config.js';
 import { buildDashboard } from './dashboard.js';
 
-const COMMAND_NAME = 'dashboard';
+const COMMAND_NAME = 'timefarm';
 
 const dashboardCommand = new SlashCommandBuilder()
   .setName(COMMAND_NAME)
@@ -71,7 +71,7 @@ export async function handleInteraction(interaction) {
     const embed = buildDashboard({ guild, scope, userIds });
     await interaction.editReply({ embeds: [embed], allowedMentions: { parse: [] } });
   } catch (err) {
-    console.error('[commands] /dashboard failed:', err);
+    console.error(`[commands] /${COMMAND_NAME} failed:`, err);
     const msg = 'Noget gik galt, da dashboardet skulle bygges.';
     if (interaction.deferred || interaction.replied) await interaction.editReply(msg).catch(() => {});
     else await interaction.reply(ephemeral(msg)).catch(() => {});
