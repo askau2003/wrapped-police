@@ -1,0 +1,133 @@
+import { EmbedBuilder, PermissionFlagsBits, RESTJSONErrorCodes } from 'discord.js';
+import { config } from './config.js';
+import { db } from './db.js';
+import { graceTimers } from './enforce.js';
+import { silenceDeadlines } from './idle.js';
+
+const TICK_MS = 5_000;
+const MIN_EDIT_GAP_MS = 10_000;
+// Every word spoken pushes a silence deadline; only re-render when it moves noticeably.
+const DEADLINE_BUCKET_MS = 15_000;
+const MAX_ROWS = 20;
+
+const KINDS = {
+  deaf: { emoji: '🎧', label: 'deafenet' },
+  mute: { emoji: '🔇', label: 'mutet' },
+  silence: { emoji: '🤫', label: 'stille' },
+};
+
+export const BOARD_PERMISSIONS = [
+  PermissionFlagsBits.ViewChannel,
+  PermissionFlagsBits.SendMessages,
+  PermissionFlagsBits.EmbedLinks,
+];
+
+const q = {
+  all: db.prepare('SELECT guild_id, channel_id, message_id FROM live_boards'),
+  get: db.prepare('SELECT channel_id, message_id FROM live_boards WHERE guild_id = ?'),
+  upsert: db.prepare(
+    `INSERT INTO live_boards (guild_id, channel_id, message_id) VALUES (?, ?, ?)
+     ON CONFLICT (guild_id) DO UPDATE SET channel_id = excluded.channel_id, message_id = excluded.message_id`,
+  ),
+  remove: db.prepare('DELETE FROM live_boards WHERE guild_id = ?'),
+};
+
+const lastRender = new Map();
+
+function timers(guild, now) {
+  const soonest = new Map();
+  const offer = (userId, kind, deadline) => {
+    const current = soonest.get(userId);
+    if (!current || deadline < current.deadline) soonest.set(userId, { userId, kind, deadline });
+  };
+
+  for (const [key, grace] of graceTimers) {
+    const [guildId, userId] = key.split(':');
+    if (guildId !== guild.id) continue;
+    offer(userId, guild.voiceStates.cache.get(userId)?.selfDeaf ? 'deaf' : 'mute', grace.deadline);
+  }
+
+  const silence = config.watch.has('idle') ? silenceDeadlines(guild) : { channelId: null, deadlines: [] };
+  for (const { userId, deadline } of silence.deadlines) offer(userId, 'silence', deadline);
+
+  const rows = [...soonest.values()].sort((a, b) => a.deadline - b.deadline);
+  const signature = JSON.stringify([
+    silence.channelId,
+    rows.map((r) => [r.userId, r.kind, r.deadline <= now ? 'due' : Math.round(r.deadline / DEADLINE_BUCKET_MS)]),
+  ]);
+  return { rows, silenceChannelId: silence.channelId, signature };
+}
+
+function render({ rows, silenceChannelId }, now) {
+  const lines = rows.slice(0, MAX_ROWS).map(({ userId, kind, deadline }) => {
+    const { emoji, label } = KINDS[kind];
+    const when = deadline <= now ? 'på vej ud 🚜' : `ude <t:${Math.ceil(deadline / 1000)}:R>`;
+    return `${emoji} <@${userId}> ${label} — ${when}`;
+  });
+  if (rows.length > MAX_ROWS) lines.push(`… og ${rows.length - MAX_ROWS} mere`);
+
+  const notes = [];
+  if (config.watch.has('idle')) {
+    notes.push(silenceChannelId ? `Stilhed måles i <#${silenceChannelId}>.` : 'Ingen voice-kanal at måle stilhed i lige nu.');
+  }
+
+  return new EmbedBuilder()
+    .setColor(0xf59f00)
+    .setTitle('⏱️ Live – hvem er på vej ud?')
+    .setDescription([lines.join('\n') || 'Ingen er på vej ud lige nu 😇', ...notes].join('\n\n'))
+    .setFooter({ text: 'Opdateret' })
+    .setTimestamp(now);
+}
+
+const isGone = (err) =>
+  [RESTJSONErrorCodes.UnknownMessage, RESTJSONErrorCodes.UnknownChannel, RESTJSONErrorCodes.MissingAccess].includes(
+    err?.code,
+  );
+
+async function refresh(client, { guild_id: guildId, channel_id: channelId, message_id: messageId }, now) {
+  const guild = client.guilds.cache.get(guildId);
+  if (!guild) return;
+  const state = timers(guild, now);
+  const last = lastRender.get(guildId);
+  if (last && (last.signature === state.signature || now - last.at < MIN_EDIT_GAP_MS)) return;
+  lastRender.set(guildId, { signature: state.signature, at: now });
+
+  try {
+    const channel = guild.channels.cache.get(channelId) ?? (await guild.channels.fetch(channelId));
+    await channel.messages.edit(messageId, { embeds: [render(state, now)], allowedMentions: { parse: [] } });
+  } catch (err) {
+    if (isGone(err)) {
+      q.remove.run(guildId);
+      lastRender.delete(guildId);
+      console.warn(`[live] board in ${guildId} is gone, stopped updating it`);
+    } else {
+      console.error(`[live] could not update board in ${guildId}:`, err.message);
+    }
+  }
+}
+
+export async function startBoard(channel) {
+  const { guild } = channel;
+  const now = Date.now();
+  const state = timers(guild, now);
+  const message = await channel.send({ embeds: [render(state, now)], allowedMentions: { parse: [] } });
+
+  const previous = q.get.get(guild.id);
+  q.upsert.run(guild.id, channel.id, message.id);
+  lastRender.set(guild.id, { signature: state.signature, at: now });
+
+  if (previous) {
+    const old = guild.channels.cache.get(previous.channel_id);
+    await old?.messages.delete(previous.message_id).catch(() => {});
+  }
+}
+
+export function startLiveBoards(client) {
+  setInterval(() => {
+    const now = Date.now();
+    for (const board of q.all.all()) {
+      if (config.guildIds.size > 0 && !config.guildIds.has(board.guild_id)) continue;
+      refresh(client, board, now).catch((err) => console.error('[live] refresh failed:', err));
+    }
+  }, TICK_MS);
+}

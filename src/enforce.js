@@ -6,6 +6,8 @@ import { logEvent } from './webhook.js';
 // Without a real disconnect the member stays muted, and every further voice update would count again.
 const dryRunCaught = new Set();
 
+export const graceTimers = new Map();
+
 export const clearDryRunCatch = (guildId, userId) => dryRunCaught.delete(`${guildId}:${userId}`);
 
 export async function enforce(state, offence) {

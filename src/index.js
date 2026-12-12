@@ -1,15 +1,14 @@
 import { Client, Events, GatewayIntentBits } from 'discord.js';
 import { config, isExempt } from './config.js';
-import { clearDryRunCatch, enforce } from './enforce.js';
+import { clearDryRunCatch, enforce, graceTimers } from './enforce.js';
 import { onVoiceStateUpdate, startIdleWatch } from './idle.js';
 import { registerCommands, handleInteraction } from './commands.js';
 import { startTracker, stopTracker, trackVoiceState } from './tracker.js';
+import { startLiveBoards } from './live.js';
 
 const client = new Client({
   intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildMembers],
 });
-
-const pending = new Map();
 
 const offenceOf = (state) => {
   if (!state.channelId) return null;
@@ -30,34 +29,34 @@ client.on(Events.VoiceStateUpdate, async (oldState, newState) => {
   const key = `${newState.guild.id}:${member.id}`;
   const offence = offenceOf(newState);
 
-  if (!offence) {
-    clearDryRunCatch(newState.guild.id, member.id);
-    const timer = pending.get(key);
-    if (timer) {
-      clearTimeout(timer);
-      pending.delete(key);
+  if (!offence) clearDryRunCatch(newState.guild.id, member.id);
+
+  if (!offence || isExempt(member, newState.channelId)) {
+    const grace = graceTimers.get(key);
+    if (grace) {
+      clearTimeout(grace.timer);
+      graceTimers.delete(key);
     }
     return;
   }
 
-  if (isExempt(member, newState.channelId)) return;
-  if (pending.has(key)) return;
+  if (graceTimers.has(key)) return;
 
   if (config.graceMs === 0) {
     await enforce(newState, offence);
     return;
   }
 
-  pending.set(
-    key,
-    setTimeout(async () => {
-      pending.delete(key);
-      // Re-read live state: the member may have unmuted or left during the grace period.
+  graceTimers.set(key, {
+    deadline: Date.now() + config.graceMs,
+    timer: setTimeout(async () => {
+      graceTimers.delete(key);
+      // Re-read live state: the member may have unmuted, left or moved to an exempt channel.
       const current = newState.guild.voiceStates.cache.get(member.id);
-      const stillOffending = current && offenceOf(current);
+      const stillOffending = current?.member && !isExempt(current.member, current.channelId) && offenceOf(current);
       if (stillOffending) await enforce(current, stillOffending);
     }, config.graceMs),
-  );
+  });
 });
 
 client.once(Events.ClientReady, (ready) => {
@@ -66,6 +65,7 @@ client.once(Events.ClientReady, (ready) => {
   );
   if (config.watch.has('idle')) startIdleWatch(ready);
   startTracker(ready);
+  startLiveBoards(ready);
   registerCommands(ready).catch((err) => console.error('[commands] registration failed:', err));
 });
 

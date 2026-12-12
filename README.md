@@ -15,7 +15,7 @@ Every bust gets posted to a webhook channel, so the whole server can see who got
 1. Create an application at <https://discord.com/developers/applications>.
 2. In the **Bot** tab:
    - Click **Reset Token** and copy the token into `DISCORD_TOKEN`.
-   - Under *Privileged Gateway Intents*, turn on **Server Members Intent**. It is also used to resolve role members for `/timefarm rolle`. Leave **Presence Intent** and **Message Content Intent** off. The bot doesn't use them.
+   - Under *Privileged Gateway Intents*, turn on **Server Members Intent**. It is also used to resolve role members for `/timefarm statistik rolle`. Leave **Presence Intent** and **Message Content Intent** off. The bot doesn't use them.
    - Leave **Requires OAuth2 Code Grant** off, or the invite link fails.
 3. In the **OAuth2 → URL Generator** tab:
    - Under *Scopes*, tick **bot** and **applications.commands** (for `/timefarm`).
@@ -26,10 +26,12 @@ Every bust gets posted to a webhook channel, so the whole server can see who got
      | **Move Members** | Voice | Disconnecting members. Always required. |
      | **View Channels** | General | `idle` and silence stats: seeing the voice channels so the bot can join one. |
      | **Connect** | Voice | `idle` and silence stats: joining the channel to hear who is speaking. |
+     | **Send Messages** | Text | `/timefarm live`: posting the live board. Only needed in the channel you post it in. |
+     | **Embed Links** | Text | `/timefarm live`: the board is an embed. |
 
-   - Open the generated URL and pick your server. You can also build the URL yourself: `https://discord.com/oauth2/authorize?client_id=<APPLICATION_ID>&scope=bot+applications.commands&permissions=17826816`
+   - Open the generated URL and pick your server. You can also build the URL yourself: `https://discord.com/oauth2/authorize?client_id=<APPLICATION_ID>&scope=bot+applications.commands&permissions=17845248`
 
-   The bot doesn't need **Speak**, because it joins muted. It doesn't need **Administrator** either, and `/timefarm` needs no extra permissions because it answers through the interaction rather than posting in the channel. Members need **Use Application Commands** (on by default) to run it. Channel-level overrides that deny any of these permissions stop the bot in that channel.
+   The bot doesn't need **Speak**, because it joins muted. It doesn't need **Administrator** either, and `/timefarm statistik` needs no extra permissions because it answers through the interaction rather than posting in the channel. Members need **Use Application Commands** (on by default) to run it. Channel-level overrides that deny any of these permissions stop the bot in that channel.
 4. Make sure the bot's highest role sits **above** everyone it should be able to act on — Discord's role hierarchy is enforced server-side regardless of permissions.
 5. Create a webhook in the channel you want the log in (*Channel → Integrations → Webhooks*).
 
@@ -68,11 +70,11 @@ Note that Discord's client sets *self-mute* whenever a user self-deafens, so `WA
 - Triggers on any `VOICE_STATE_UPDATE` where the member is in a voice channel and self-muted/self-deafened — including joining while already muted.
 - Bots are ignored.
 - Server-side mutes/deafens applied by moderators are ignored; only the member's own `self_mute` / `self_deaf` counts.
-- With `GRACE_MS > 0` the state is re-read when the timer fires, so unmuting in time cancels the action.
+- With `GRACE_MS > 0` the state is re-read when the timer fires, so unmuting in time, or moving to an exempt channel, cancels the action.
 
 ### Silence (`idle`)
 
-Discord only tells a bot who is speaking in the voice channel the bot itself is connected to, and a bot can only be in one voice channel per server. So with `idle` enabled the bot joins the busiest voice channel in each server (ignoring the AFK channel and `EXEMPT_CHANNEL_IDS`), sits there muted, and follows the crowd when another channel gets busier. It re-evaluates every 30 seconds.
+Discord only tells a bot who is speaking in the voice channel the bot itself is connected to, and a bot can only be in one voice channel per server. So with `idle` enabled the bot joins the busiest voice channel in each server (ignoring the AFK channel and `EXEMPT_CHANNEL_IDS`), sits there muted, and follows the crowd when another channel gets busier. It picks a channel every 30 seconds and checks for silence every 5 seconds.
 
 - Anyone in that channel who hasn't produced audio for `IDLE_MS` is disconnected.
 - The silence clock starts when the member joins, or when the bot arrives — nobody is punished for time the bot couldn't hear them.
@@ -81,7 +83,7 @@ Discord only tells a bot who is speaking in the voice channel the bot itself is 
 
 ## `/timefarm`
 
-The bot logs voice time, self-mute/deafen intervals, silence beyond `IDLE_MS` and disconnects to a local SQLite database (`DB_PATH`). `/timefarm` shows the result as a public embed: a *Most wanted* leaderboard ranked by disconnects, and how much of the server's voice time was farmed. Pass `bruger` for one member's rap sheet (rank, disconnects, last bust, Wrapped time vs. real time), `rolle` to limit the leaderboard to a role, and `periode` for the last 24 hours, 7 days, 30 days or this year.
+The bot logs voice time, self-mute/deafen intervals, silence beyond `IDLE_MS` and disconnects to a local SQLite database (`DB_PATH`). `/timefarm statistik` shows the result as a public embed: a *Most wanted* leaderboard ranked by disconnects, and how much of the server's voice time was farmed. Pass `bruger` for one member's rap sheet (rank, disconnects, last bust, Wrapped time vs. real time), `rolle` to limit the leaderboard to a role, and `periode` for the last 24 hours, 7 days, 30 days or this year.
 
 - Farmed time is time spent self-muted, self-deafened or silent beyond `IDLE_MS`. Real time is voice time minus farmed time.
 - Exempt users, roles and channels are not tracked, since they are allowed to mute.
@@ -90,6 +92,14 @@ The bot logs voice time, self-mute/deafen intervals, silence beyond `IDLE_MS` an
 - Outside `DRY_RUN`, a disconnect only counts once Discord confirms the member left voice, so failed disconnects never count.
 - Silence is only measured in the channel the bot sits in (see above), so it needs `idle` in `WATCH`.
 - Open intervals survive a restart if the member is still in the same state. Otherwise they are closed at the last 30-second heartbeat.
+
+### `/timefarm live`
+
+Posts a board in the current channel showing everyone with a running timer (self-muted, self-deafened, or silent in the channel the bot watches) and a live countdown to their disconnect. The countdowns are Discord timestamps, so they tick in everyone's client without the bot editing every second. The bot only edits the board when something changes, at most every 10 seconds.
+
+- One board per server. Running the command again moves it and deletes the old one.
+- The board survives restarts. If its message or channel is deleted, the bot stops updating it.
+- Mute/deafen timers only exist when `GRACE_MS > 0`.
 
 ## Start with `DRY_RUN=true`
 

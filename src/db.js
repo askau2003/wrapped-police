@@ -53,6 +53,12 @@ db.exec(`
     dry_run  INTEGER NOT NULL DEFAULT 0
   );
   CREATE INDEX IF NOT EXISTS idx_enforcements_guild_user ON enforcements (guild_id, user_id);
+
+  CREATE TABLE IF NOT EXISTS live_boards (
+    guild_id   TEXT PRIMARY KEY,
+    channel_id TEXT NOT NULL,
+    message_id TEXT NOT NULL
+  );
 `);
 
 if (!db.prepare('PRAGMA table_info(enforcements)').all().some((c) => c.name === 'dry_run')) {

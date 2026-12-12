@@ -4,8 +4,10 @@ import { config, isExempt } from './config.js';
 import { enforce } from './enforce.js';
 import { logEvent } from './webhook.js';
 
-const TICK_MS = 30_000;
+const TICK_MS = 5_000;
+const PICK_EVERY_MS = 30_000;
 const lastSpoke = new Map();
+const lastPick = new Map();
 const wired = new WeakSet();
 const key = (guildId, userId) => `${guildId}:${userId}`;
 
@@ -50,22 +52,44 @@ function listen(channel) {
   }
 }
 
+const watchedChannel = (guild) => {
+  const id = getVoiceConnection(guild.id)?.joinConfig.channelId;
+  return id ? guild.channels.cache.get(id) ?? null : null;
+};
+
+export function silenceDeadlines(guild) {
+  const channel = watchedChannel(guild);
+  if (!channel) return { channelId: null, deadlines: [] };
+  const now = Date.now();
+  const deadlines = watchedMembers(channel).map((member) => ({
+    userId: member.id,
+    deadline: (lastSpoke.get(key(guild.id, member.id)) ?? now) + config.idleMs,
+  }));
+  return { channelId: channel.id, deadlines };
+}
+
 async function checkGuild(guild) {
-  const target = pickChannel(guild);
+  const now = Date.now();
   const connection = getVoiceConnection(guild.id);
   const currentId = connection?.joinConfig.channelId;
 
-  if (!target) {
-    connection?.destroy();
-    return;
-  }
-  if (target.id !== currentId) {
-    listen(target);
-    return;
+  // Kicks are checked every tick so they land on time, but hopping channels that often would be noisy.
+  if (!currentId || now - (lastPick.get(guild.id) ?? 0) >= PICK_EVERY_MS) {
+    lastPick.set(guild.id, now);
+    const target = pickChannel(guild);
+    if (!target) {
+      connection?.destroy();
+      return;
+    }
+    if (target.id !== currentId) {
+      listen(target);
+      return;
+    }
   }
 
-  const now = Date.now();
-  for (const member of watchedMembers(target).values()) {
+  const channel = watchedChannel(guild);
+  if (!channel) return;
+  for (const member of watchedMembers(channel).values()) {
     const k = key(guild.id, member.id);
     if (!lastSpoke.has(k)) lastSpoke.set(k, now);
     if (now - lastSpoke.get(k) < config.idleMs) continue;
