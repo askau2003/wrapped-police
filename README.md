@@ -10,21 +10,26 @@ The second someone self-mutes or self-deafens, wrapped-police pulls them out of 
 
 Every bust gets posted to a webhook channel, so the whole server can see who got caught farming.
 
-## Why a bot token and not just a webhook
-
-Discord webhooks can only **post messages** into one channel. They cannot kick, move, disconnect or read member state, and they never receive gateway events. Moderating voice requires:
-
-- a bot application with a token,
-- the **Server Members** and **Voice States** privileged intents,
-- the **Move Members** permission.
-
-The webhook here does the one thing webhooks are good at: it posts an audit trail of what the bot did.
-
 ## Setup
 
-1. Create an application at <https://discord.com/developers/applications>, add a **Bot**, copy the token.
-2. Under *Bot → Privileged Gateway Intents*, enable **Server Members Intent**. (Voice States is not privileged, but is requested by the code.)
-3. Invite it with the `bot` scope and the **Move Members**, **View Channel** and **Connect** permissions (the last two are needed for `idle`).
+1. Create an application at <https://discord.com/developers/applications>.
+2. In the **Bot** tab:
+   - Click **Reset Token** and copy the token into `DISCORD_TOKEN`.
+   - Under *Privileged Gateway Intents*, turn on **Server Members Intent**. Leave **Presence Intent** and **Message Content Intent** off. The bot doesn't use them.
+   - Leave **Requires OAuth2 Code Grant** off, or the invite link fails.
+3. In the **OAuth2 → URL Generator** tab:
+   - Under *Scopes*, tick **bot** only.
+   - Under *Bot Permissions*, tick:
+
+     | Permission | Section | Needed for |
+     | --- | --- | --- |
+     | **Move Members** | Voice | Disconnecting members. Always required. |
+     | **View Channels** | General | `idle`: seeing the voice channels so the bot can join one. |
+     | **Connect** | Voice | `idle`: joining the channel to hear who is speaking. |
+
+   - Open the generated URL and pick your server. You can also build the URL yourself: `https://discord.com/oauth2/authorize?client_id=<APPLICATION_ID>&scope=bot&permissions=17826816`
+
+   The bot doesn't need **Speak**, because it joins muted. It doesn't need **Administrator** either. Channel-level overrides that deny any of these permissions stop the bot in that channel.
 4. Make sure the bot's highest role sits **above** everyone it should be able to act on — Discord's role hierarchy is enforced server-side regardless of permissions.
 5. Create a webhook in the channel you want the log in (*Channel → Integrations → Webhooks*).
 
