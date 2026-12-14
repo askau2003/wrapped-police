@@ -69,17 +69,20 @@ export function clearPendingKick(state) {
   pendingKicks.delete(`${state.guild.id}:${state.id}`);
 }
 
-// Silence is only logged *beyond* IDLE_MS, and only while the member could actually be judged for it.
+// A silent stretch only counts once it reaches IDLE_MS, and then in full. It is only logged while the member
+// could be judged for it, so it never overlaps mute/deafen time, at the cost of a few seconds when the bot's
+// own idle clock started earlier than ours. That lag is also why an idle kick skips the IDLE_MS check: our
+// stretch can be a few seconds short of it, and the kick proves the member was idle.
 const silence = new Map();
 const listened = new WeakSet();
 let getConnection = getVoiceConnection;
 
-const closeSilence = (key, now) => {
+const closeSilence = (key, now, { kicked = false } = {}) => {
   const entry = silence.get(key);
   if (!entry) return;
   silence.delete(key);
-  const from = entry.lastActive + config.idleMs;
-  if (now - from > 0) q.insertSilence.run(entry.guildId, entry.userId, from, now);
+  if (!kicked && now - entry.lastActive < config.idleMs) return;
+  if (now > entry.lastActive) q.insertSilence.run(entry.guildId, entry.userId, entry.lastActive, now);
 };
 
 const watchedChannel = (guildId) => getConnection(guildId)?.joinConfig?.channelId ?? null;
@@ -135,17 +138,21 @@ export function trackVoiceState(oldState, newState) {
     const now = Date.now();
     const key = `${guildId}:${userId}`;
 
+    let kickedForIdle = false;
     if (oldState.channelId && !newState.channelId) {
       const marker = pendingKicks.get(key);
       pendingKicks.delete(key);
-      if (marker && marker.expires > now) q.insertEnforcement.run(guildId, userId, marker.reason, now, 0);
+      if (marker && marker.expires > now) {
+        q.insertEnforcement.run(guildId, userId, marker.reason, now, 0);
+        kickedForIdle = marker.reason === 'idle';
+      }
     }
 
     const watched = watchedChannel(guildId);
     if (silenceEligible(newState, watched)) {
       if (!silence.has(key)) silence.set(key, { guildId, userId, channelId: watched, lastActive: now });
     } else {
-      closeSilence(key, now);
+      closeSilence(key, now, { kicked: kickedForIdle });
     }
 
     applyState(guildId, userId, counted(newState), !!newState.selfMute, !!newState.selfDeaf, now);
