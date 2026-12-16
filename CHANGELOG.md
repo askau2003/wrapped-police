@@ -1,0 +1,29 @@
+# Changelog
+
+## 2.0.0 (2026-12-16)
+
+First tagged release. It covers everything since the original bot.
+
+### ⚠ BREAKING CHANGES
+
+* **timefarm:** `/timefarm statistik` is now `/timefarm stats`, and its options `bruger`, `rolle` and `periode` are now `user`, `role` and `period`.
+* **timefarm:** `/timefarm` is split into the `stats` and `live` subcommands.
+* **config:** `IDLE_MS` and `GRACE_MS` default to 10 minutes, so members are no longer disconnected instantly. Set `GRACE_MS=0` to keep the old behaviour.
+* **commands:** `/dashboard` is renamed to `/timefarm`.
+* `ACTION` is removed. The bot only disconnects members and never kicks them from the server.
+
+### Features
+
+* Disconnect members who self-mute or self-deafen, with exemptions, a grace period and `DRY_RUN`.
+* Disconnect members who stay silent for `IDLE_MS`.
+* Log voice time, mute/deafen intervals, silence and disconnects to SQLite.
+* **timefarm:** *Most wanted* leaderboard, per-member rap sheet and period filter.
+* **timefarm:** *Most real time* leaderboard with each member's share of real time.
+* **timefarm:** rap sheet shows real and farmed time with their shares.
+* **timefarm:** `/timefarm live` board with an `m:ss` countdown to each disconnect.
+* **timefarm:** the bot is now in English.
+
+### Bug Fixes
+
+* **timefarm:** count the full silent stretch as farmed time.
+* **timefarm:** cap farmed time at voice time.
