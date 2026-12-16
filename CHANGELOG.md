@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.1.0](https://github.com/askau2003/wrapped-police/compare/v2.0.0...v2.1.0) (2026-12-16)
+
+
+### Features
+
+* **config:** default IDLE_MS and GRACE_MS to 15 minutes ([6fa0cbe](https://github.com/askau2003/wrapped-police/commit/6fa0cbea0641b82abe726eb1afd84268eaf37495))
+
 ## 2.0.0 (2026-12-16)
 
 First tagged release. It covers everything since the original bot.
