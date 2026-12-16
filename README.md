@@ -105,3 +105,7 @@ Posts a board in the current channel showing everyone with a running timer (self
 ## Start with `DRY_RUN=true`
 
 See who would get caught before you unleash it: run with `DRY_RUN=true`, read the webhook log, add exemptions for AFK channels and staff roles, then switch it off.
+
+## Releases
+
+Releases are cut by [release-please](https://github.com/googleapis/release-please) from the [Conventional Commits](https://www.conventionalcommits.org/) on `main`. It keeps a release PR open that bumps the version in `package.json` and updates `CHANGELOG.md`. Merging that PR tags `vX.Y.Z` and publishes a GitHub release.
