@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.2.0](https://github.com/askau2003/wrapped-police/compare/v2.1.0...v2.2.0) (2026-12-16)
+
+
+### Features
+
+* **commands:** add /timefarm pause and resume ([b78a63d](https://github.com/askau2003/wrapped-police/commit/b78a63dfbb9dfc3a7110dc27268eb7ce80423e21))
+
 ## [2.1.0](https://github.com/askau2003/wrapped-police/compare/v2.0.0...v2.1.0) (2026-12-16)
 
 
