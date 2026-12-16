@@ -6,7 +6,7 @@ Do you know a guy who joins voice, hits mute, and just… sits there? Not talkin
 
 This bot is for him.
 
-Stay self-muted, self-deafened or silent for 10 minutes and wrapped-police pulls you out of the voice channel. No silent AFK, no deafened grinding, no inflated Wrapped. Want the hours? Actually be there.
+Stay self-muted, self-deafened or silent for 15 minutes and wrapped-police pulls you out of the voice channel. No silent AFK, no deafened grinding, no inflated Wrapped. Want the hours? Actually be there.
 
 Every bust gets posted to a webhook channel, so the whole server can see who got caught farming.
 
@@ -53,12 +53,12 @@ The code reads plain environment variables, so load `.env` however you prefer �
 | `DISCORD_TOKEN` | — | **Required.** Bot token. |
 | `WEBHOOK_URL` | empty | Webhook for action logs. Empty = console only. |
 | `WATCH` | `mute,deaf,idle` | Which states trigger the action. `idle` = hasn't talked for `IDLE_MS`. |
-| `IDLE_MS` | `600000` | How long a member may stay silent before being disconnected. |
+| `IDLE_MS` | `900000` | How long a member may stay silent before being disconnected. |
 | `GUILD_IDS` | empty | Comma-separated server IDs to act in. Empty = all. |
 | `EXEMPT_ROLE_IDS` | empty | Roles that are never touched. |
 | `EXEMPT_USER_IDS` | empty | Users that are never touched. |
 | `EXEMPT_CHANNEL_IDS` | empty | Voice channels where muting is fine (AFK, meeting rooms). |
-| `GRACE_MS` | `600000` | `0` is instant. Otherwise the member gets this many ms to unmute. |
+| `GRACE_MS` | `900000` | `0` is instant. Otherwise the member gets this many ms to unmute. |
 | `DRY_RUN` | `false` | Log the decision without acting. |
 | `REASON` | see `.env.example` | Audit-log reason. |
 | `DB_PATH` | `./data/wrapped-police.db` | SQLite file for `/timefarm` statistics. |
@@ -85,7 +85,7 @@ Discord only tells a bot who is speaking in the voice channel the bot itself is 
 
 The bot logs voice time, self-mute/deafen intervals, silent stretches of at least `IDLE_MS` and disconnects to a local SQLite database (`DB_PATH`). `/timefarm stats` shows the result as a public embed: a *Most wanted* leaderboard ranked by disconnects, a *Most real time* leaderboard ranked by real time with each member's share of their voice time that was real, and how much of the server's voice time was farmed. Pass `user` for one member's rap sheet (rank, disconnects, last bust, and Wrapped time split into real and farmed time with their shares), `role` to limit the leaderboard to a role, and `period` for the last 24 hours, 7 days, 30 days or this year.
 
-- Farmed time is time spent self-muted, self-deafened or silent for `IDLE_MS` or longer. A silent stretch counts in full, so a member disconnected for silence is credited with roughly `IDLE_MS` (10 minutes by default). Only time while unmuted counts as silence, and shorter silences don't count. Real time is voice time minus farmed time.
+- Farmed time is time spent self-muted, self-deafened or silent for `IDLE_MS` or longer. A silent stretch counts in full, so a member disconnected for silence is credited with roughly `IDLE_MS` (15 minutes by default). Only time while unmuted counts as silence, and shorter silences don't count. Real time is voice time minus farmed time.
 - Exempt users, roles and channels are not tracked, since they are allowed to mute.
 - With `DRY_RUN` the would-be disconnects are counted too (once per mute/deafen, not on every voice update), so the leaderboard fills up during the trial.
 - With `GUILD_IDS` set, the command is registered per server and appears immediately. Otherwise it is registered globally, which can take a while.
