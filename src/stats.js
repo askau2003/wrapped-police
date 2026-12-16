@@ -16,12 +16,15 @@ const q = {
   since: db.prepare('SELECT MIN(started_at) AS v FROM voice_sessions WHERE guild_id = ?'),
 };
 
-const blank = () => ({
+export const blank = () => ({
   vc: 0,
   mute: 0,
   deaf: 0,
   silence: 0,
+  farmed: 0,
+  real: 0,
   busts: { mute: 0, deaf: 0, idle: 0 },
+  bustTotal: 0,
   lastBust: null,
 });
 

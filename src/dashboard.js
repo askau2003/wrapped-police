@@ -1,6 +1,6 @@
 import { EmbedBuilder } from 'discord.js';
 import { config } from './config.js';
-import { getUserStats, trackingSince } from './stats.js';
+import { blank, getUserStats, trackingSince } from './stats.js';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -16,7 +16,7 @@ export const PERIODS = {
 const REASONS = { mute: 'mute', deaf: 'deafen', idle: 'silence' };
 const LEADERBOARD_SIZE = 5;
 
-export function formatDuration(ms) {
+function formatDuration(ms) {
   if (!ms || ms < 1000) return '0s';
   const s = Math.floor(ms / 1000);
   const d = Math.floor(s / 86400);
@@ -36,21 +36,16 @@ const percent = (part, whole) =>
 
 const breakdown = (b) => `mute ${b.mute} · deafen ${b.deaf} · silence ${b.idle}`;
 
-const byShame = (a, b) => b.bustTotal - a.bustTotal || b.farmed - a.farmed;
-
-function ranking(users) {
-  return [...users]
+const rankBy = (users, keep, order) =>
+  [...users]
     .map(([userId, u]) => ({ userId, ...u }))
-    .filter((u) => u.bustTotal > 0 || u.farmed >= 1000)
-    .sort(byShame);
-}
+    .filter(keep)
+    .sort(order);
 
-function realRanking(users) {
-  return [...users]
-    .map(([userId, u]) => ({ userId, ...u }))
-    .filter((u) => u.real >= 1000)
-    .sort((a, b) => b.real - a.real);
-}
+const shameRanking = (users) =>
+  rankBy(users, (u) => u.bustTotal > 0 || u.farmed >= 1000, (a, b) => b.bustTotal - a.bustTotal || b.farmed - a.farmed);
+
+const realRanking = (users) => rankBy(users, (u) => u.real >= 1000, (a, b) => b.real - a.real);
 
 function sum(users) {
   const total = { vc: 0, farmed: 0, bustTotal: 0, busts: { mute: 0, deaf: 0, idle: 0 } };
@@ -73,7 +68,7 @@ function footer(guildId) {
 function groupEmbed({ scope, period, users, userIds }) {
   const inScope = userIds ? new Set(userIds) : null;
   const scoped = new Map([...users].filter(([id]) => !inScope || inScope.has(id)));
-  const ranked = ranking(scoped);
+  const ranked = shameRanking(scoped);
   const total = sum(scoped.values());
 
   const leaderboard = ranked
@@ -102,8 +97,8 @@ function groupEmbed({ scope, period, users, userIds }) {
 }
 
 function userEmbed({ scope, period, users, userId }) {
-  const u = users.get(userId) ?? { vc: 0, farmed: 0, real: 0, bustTotal: 0, busts: { mute: 0, deaf: 0, idle: 0 }, lastBust: null };
-  const ranked = ranking(users);
+  const u = users.get(userId) ?? blank();
+  const ranked = shameRanking(users);
   const rank = ranked.findIndex((r) => r.userId === userId);
 
   const last = u.lastBust
