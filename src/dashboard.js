@@ -45,6 +45,13 @@ function ranking(users) {
     .sort(byShame);
 }
 
+function realRanking(users) {
+  return [...users]
+    .map(([userId, u]) => ({ userId, ...u }))
+    .filter((u) => u.real >= 1000)
+    .sort((a, b) => b.real - a.real);
+}
+
 function sum(users) {
   const total = { vc: 0, farmed: 0, bustTotal: 0, busts: { mute: 0, deaf: 0, idle: 0 } };
   for (const u of users) {
@@ -74,12 +81,18 @@ function groupEmbed({ scope, period, users, userIds }) {
     .map((u, i) => `${i + 1}. <@${u.userId}> — ${u.bustTotal}× · ${formatDuration(u.farmed)} farmet`)
     .join('\n');
 
+  const realBoard = realRanking(scoped)
+    .slice(0, LEADERBOARD_SIZE)
+    .map((u, i) => `${i + 1}. <@${u.userId}> — ${formatDuration(u.real)} (${percent(u.real, u.vc)} ægte)`)
+    .join('\n');
+
   return new EmbedBuilder()
     .setColor(0xe03131)
     .setTitle(`🚓 Wrapped Police – ${period.label}`)
     .setDescription(`Visning: **${scope.label}**`)
     .addFields(
       { name: '🏆 Most wanted', value: leaderboard || 'Ingen farmere fanget 🎉' },
+      { name: '🎙️ Mest ægte tid', value: realBoard || 'Ingen ægte tid endnu' },
       {
         name: '🚜 Wrapped-løgn',
         value: `${formatDuration(total.farmed)} af ${formatDuration(total.vc)} er farmet (${percent(total.farmed, total.vc)})`,
@@ -89,7 +102,7 @@ function groupEmbed({ scope, period, users, userIds }) {
 }
 
 function userEmbed({ scope, period, users, userId }) {
-  const u = users.get(userId) ?? { vc: 0, farmed: 0, bustTotal: 0, busts: { mute: 0, deaf: 0, idle: 0 }, lastBust: null };
+  const u = users.get(userId) ?? { vc: 0, farmed: 0, real: 0, bustTotal: 0, busts: { mute: 0, deaf: 0, idle: 0 }, lastBust: null };
   const ranked = ranking(users);
   const rank = ranked.findIndex((r) => r.userId === userId);
 
@@ -110,7 +123,7 @@ function userEmbed({ scope, period, users, userId }) {
       { name: '🕐 Seneste udsmidning', value: last },
       {
         name: '🚜 Wrapped-løgn',
-        value: `Wrapped siger ${formatDuration(u.vc)}, ægte tid er ${formatDuration(u.vc - u.farmed)}`,
+        value: `Wrapped siger ${formatDuration(u.vc)}, ægte tid er ${formatDuration(u.real)} (${percent(u.real, u.vc)})`,
       },
     );
 }
