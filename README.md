@@ -1,5 +1,9 @@
 # wrapped-police 🚓
 
+[![ci](https://github.com/askau2003/wrapped-police/actions/workflows/ci.yml/badge.svg)](https://github.com/askau2003/wrapped-police/actions/workflows/ci.yml)
+[![release](https://img.shields.io/github/v/release/askau2003/wrapped-police)](https://github.com/askau2003/wrapped-police/releases/latest)
+[![license](https://img.shields.io/github/license/askau2003/wrapped-police)](LICENSE)
+
 **The new addon your server didn't know it needed.**
 
 Do you know a guy who joins voice, hits mute, and just… sits there? Not talking. Not listening. Just *farming hours* so his Discord Wrapped can brag about the 900 hours he "hung out" with you?

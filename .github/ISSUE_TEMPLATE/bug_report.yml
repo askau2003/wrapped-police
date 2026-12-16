@@ -1,0 +1,26 @@
+name: Bug report
+description: Something isn't working
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      placeholder: e.g. 2.2.0
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Remove tokens and webhook URLs before pasting.
+      render: text
