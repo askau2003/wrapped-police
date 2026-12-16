@@ -2,6 +2,7 @@ import { ChannelType } from 'discord.js';
 import { getVoiceConnection, joinVoiceChannel, VoiceConnectionStatus } from '@discordjs/voice';
 import { config, isExempt } from './config.js';
 import { enforce } from './enforce.js';
+import { isPaused } from './pause.js';
 import { logEvent } from './webhook.js';
 
 const TICK_MS = 5_000;
@@ -12,7 +13,9 @@ const wired = new WeakSet();
 const key = (guildId, userId) => `${guildId}:${userId}`;
 
 const watchedMembers = (channel) =>
-  channel.members.filter((member) => !member.user.bot && !isExempt(member, channel.id));
+  channel.members.filter(
+    (member) => !member.user.bot && !isExempt(member, channel.id) && !isPaused(channel.guild.id, member.id),
+  );
 
 function pickChannel(guild) {
   let best = null;
@@ -97,6 +100,9 @@ async function checkGuild(guild) {
     await enforce(member.voice, `silent for ${Math.round(config.idleMs / 60_000)} min`);
   }
 }
+
+// A stale timestamp from before a pause would get the member disconnected the moment it ends.
+export const resetSilenceClock = (guildId, userId) => lastSpoke.delete(key(guildId, userId));
 
 export function onVoiceStateUpdate(oldState, newState) {
   if (oldState.channelId === newState.channelId) return;

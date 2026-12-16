@@ -2,6 +2,8 @@ import { InteractionContextType, MessageFlags, SlashCommandBuilder } from 'disco
 import { config } from './config.js';
 import { buildDashboard, PERIODS } from './dashboard.js';
 import { BOARD_PERMISSIONS, startBoard } from './live.js';
+import { endPause, midnightAfter, remainingToday, startPause } from './pause.js';
+import { logEvent } from './webhook.js';
 
 const COMMAND_NAME = 'timefarm';
 
@@ -23,6 +25,18 @@ const timefarmCommand = new SlashCommandBuilder()
   )
   .addSubcommand((sub) =>
     sub.setName('live').setDescription('Post a live board of who is about to be disconnected in this channel'),
+  )
+  .addSubcommand((sub) =>
+    sub
+      .setName('pause')
+      .setDescription('Pause Wrapped Police for a member in voice, using their daily allowance')
+      .addUserOption((o) => o.setName('user').setDescription('Who to pause (default: you)')),
+  )
+  .addSubcommand((sub) =>
+    sub
+      .setName('resume')
+      .setDescription('End a pause early and keep the rest of the daily allowance')
+      .addUserOption((o) => o.setName('user').setDescription('Who to resume (default: you)')),
   )
   .setContexts(InteractionContextType.Guild)
   .toJSON();
@@ -92,6 +106,52 @@ async function handleLive(interaction) {
   await interaction.editReply('⏱️ The live board is running here now. Any previous board has been removed.');
 }
 
+const minutes = (ms) => `${Math.floor(ms / 60_000)} min`;
+const stamp = (ms, style) => `<t:${Math.floor(ms / 1000)}:${style}>`;
+
+async function targetMember(interaction) {
+  const user = interaction.options.getUser('user') ?? interaction.user;
+  return interaction.guild.members.fetch(user.id).catch(() => null);
+}
+
+async function handlePause(interaction) {
+  const member = await targetMember(interaction);
+  if (!member) return void (await interaction.reply(ephemeral('That member is not in this server.')));
+  if (member.user.bot) return void (await interaction.reply(ephemeral('Bots are never checked anyway.')));
+
+  const now = Date.now();
+  const result = startPause(member, now);
+  const errors = {
+    'not-in-voice': `<@${member.id}> is not in a voice channel.`,
+    'already-paused': `<@${member.id}> is already paused.`,
+    'quota-used': `<@${member.id}> has used today's pause. It resets ${stamp(midnightAfter(now), 'R')}.`,
+  };
+  if (result.error) return void (await interaction.reply(ephemeral(errors[result.error])));
+
+  await interaction.reply({
+    content: `⏸️ <@${member.id}> is paused until ${stamp(result.until, 't')} (${minutes(result.until - now)} left today).`,
+    allowedMentions: { parse: [] },
+  });
+  await logEvent({ level: 'skipped', title: 'Paused', member, channel: member.voice.channel, details: `by ${interaction.user.tag}` });
+}
+
+async function handleResume(interaction) {
+  const member = await targetMember(interaction);
+  if (!member) return void (await interaction.reply(ephemeral('That member is not in this server.')));
+  if (!endPause(interaction.guild.id, member.id)) {
+    return void (await interaction.reply(ephemeral(`<@${member.id}> is not paused.`)));
+  }
+
+  const left = remainingToday(interaction.guild.id, member.id);
+  await interaction.reply({
+    content: `▶️ <@${member.id}> is being watched again (${minutes(left)} of pause left today).`,
+    allowedMentions: { parse: [] },
+  });
+  await logEvent({ level: 'skipped', title: 'Resumed', member, channel: member.voice.channel, details: `by ${interaction.user.tag}` });
+}
+
+const HANDLERS = { stats: handleStats, live: handleLive, pause: handlePause, resume: handleResume };
+
 export async function handleInteraction(interaction) {
   if (!interaction.isChatInputCommand() || interaction.commandName !== COMMAND_NAME) return;
 
@@ -100,8 +160,7 @@ export async function handleInteraction(interaction) {
     if (config.guildIds.size > 0 && !config.guildIds.has(interaction.guild.id)) {
       return void (await interaction.reply(ephemeral('Wrapped Police is not active in this server.')));
     }
-    if (interaction.options.getSubcommand() === 'live') await handleLive(interaction);
-    else await handleStats(interaction);
+    await HANDLERS[interaction.options.getSubcommand()](interaction);
   } catch (err) {
     console.error(`[commands] /${COMMAND_NAME} failed:`, err);
     const msg = 'Something went wrong.';

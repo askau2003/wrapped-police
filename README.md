@@ -59,6 +59,7 @@ The code reads plain environment variables, so load `.env` however you prefer â€
 | `EXEMPT_USER_IDS` | empty | Users that are never touched. |
 | `EXEMPT_CHANNEL_IDS` | empty | Voice channels where muting is fine (AFK, meeting rooms). |
 | `GRACE_MS` | `900000` | `0` is instant. Otherwise the member gets this many ms to unmute. |
+| `PAUSE_MS` | `3600000` | Daily `/timefarm pause` allowance per member. Resets at local midnight (the machine's `TZ`). |
 | `DRY_RUN` | `false` | Log the decision without acting. |
 | `REASON` | see `.env.example` | Audit-log reason. |
 | `DB_PATH` | `./data/wrapped-police.db` | SQLite file for `/timefarm` statistics. |
@@ -83,9 +84,9 @@ Discord only tells a bot who is speaking in the voice channel the bot itself is 
 
 ## `/timefarm`
 
-The bot logs voice time, self-mute/deafen intervals, silent stretches of at least `IDLE_MS` and disconnects to a local SQLite database (`DB_PATH`). `/timefarm stats` shows the result as a public embed: a *Most wanted* leaderboard ranked by disconnects, a *Most real time* leaderboard ranked by real time with each member's share of their voice time that was real, and how much of the server's voice time was farmed. Pass `user` for one member's rap sheet (rank, disconnects, last bust, and Wrapped time split into real and farmed time with their shares), `role` to limit the leaderboard to a role, and `period` for the last 24 hours, 7 days, 30 days or this year.
+The bot logs voice time, self-mute/deafen intervals, silent stretches of at least `IDLE_MS` and disconnects to a local SQLite database (`DB_PATH`). `/timefarm stats` shows the result as a public embed: a *Most wanted* leaderboard ranked by disconnects, a *Most real time* leaderboard ranked by real time with each member's share of their voice time that was real, and how much of the server's voice time was farmed. Pass `user` for one member's rap sheet (rank, disconnects, last bust, and Wrapped time split into real, farmed and paused time with their shares), `role` to limit the leaderboard to a role, and `period` for the last 24 hours, 7 days, 30 days or this year.
 
-- Farmed time is time spent self-muted, self-deafened or silent for `IDLE_MS` or longer. A silent stretch counts in full, so a member disconnected for silence is credited with roughly `IDLE_MS` (15 minutes by default). Only time while unmuted counts as silence, and shorter silences don't count. Real time is voice time minus farmed time.
+- Farmed time is time spent self-muted, self-deafened or silent for `IDLE_MS` or longer. A silent stretch counts in full, so a member disconnected for silence is credited with roughly `IDLE_MS` (15 minutes by default). Only time while unmuted counts as silence, and shorter silences don't count. Real time is voice time minus farmed and paused time.
 - Exempt users, roles and channels are not tracked, since they are allowed to mute.
 - With `DRY_RUN` the would-be disconnects are counted too (once per mute/deafen, not on every voice update), so the leaderboard fills up during the trial.
 - With `GUILD_IDS` set, the command is registered per server and appears immediately. Otherwise it is registered globally, which can take a while.
@@ -101,6 +102,16 @@ Posts a board in the current channel showing everyone with a running timer (self
 - One board per server. Running the command again moves it and deletes the old one.
 - The board survives restarts. If its message or channel is deleted, or the bot loses access, it stops updating it.
 - Mute/deafen timers only exist when `GRACE_MS > 0`.
+
+### `/timefarm pause`
+
+Gives a member a break from the bot. `/timefarm pause` pauses you, `/timefarm pause user:` pauses someone else, and `/timefarm resume` ends a pause early. Anyone can pause anyone, and every pause is announced in the channel and logged to the webhook.
+
+- Each member has `PAUSE_MS` (1 hour by default) of pause per day, resetting at local midnight. A pause runs until the allowance is used up, and ending it early keeps the rest for later that day.
+- Only members in voice can be paused. Leaving voice ends the pause.
+- While paused, a member is not disconnected and doesn't show on the live board. Their voice time still counts, but as *paused* rather than real or farmed.
+- When the pause ends, the mute/deafen grace period and the silence clock start over.
+- Pauses survive restarts.
 
 ## Start with `DRY_RUN=true`
 

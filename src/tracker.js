@@ -1,6 +1,7 @@
 import { getVoiceConnection } from '@discordjs/voice';
 import { config, isExempt } from './config.js';
 import { db } from './db.js';
+import { isPaused } from './pause.js';
 
 const KINDS = ['mute', 'deaf'];
 const HEARTBEAT_MS = 30_000;
@@ -32,7 +33,8 @@ const applyState = db.transaction((guildId, userId, inVc, selfMute, selfDeaf, no
   if (inVc && !hasSession) q.insertSession.run(guildId, userId, now, now);
   if (!inVc && hasSession) q.closeSession.run(now, now, guildId, userId);
 
-  const want = { mute: inVc && selfMute && !selfDeaf, deaf: inVc && selfDeaf };
+  const farming = inVc && !isPaused(guildId, userId);
+  const want = { mute: farming && selfMute && !selfDeaf, deaf: farming && selfDeaf };
   for (const kind of KINDS) {
     const isOpen = !!q.openInterval.get(guildId, userId, kind);
     if (want[kind] && !isOpen) q.insertInterval.run(guildId, userId, kind, now, now);
@@ -93,6 +95,7 @@ const silenceEligible = (vs, channelId) =>
   !vs.member?.user?.bot &&
   !vs.selfMute &&
   !vs.selfDeaf &&
+  !isPaused(vs.guild.id, vs.id) &&
   !(vs.member && isExempt(vs.member, channelId));
 
 function attachSpeaking(guildId, receiver) {
@@ -158,6 +161,18 @@ export function trackVoiceState(oldState, newState) {
     applyState(guildId, userId, counted(newState), !!newState.selfMute, !!newState.selfDeaf, now);
   } catch (err) {
     console.error('[tracker] trackVoiceState failed:', err);
+  }
+}
+
+export function refreshMember(guild, userId) {
+  try {
+    const now = Date.now();
+    const key = `${guild.id}:${userId}`;
+    const vs = guild.voiceStates.cache.get(userId);
+    if (!vs || !silenceEligible(vs, watchedChannel(guild.id))) closeSilence(key, now);
+    if (vs) applyState(guild.id, userId, counted(vs), !!vs.selfMute, !!vs.selfDeaf, now);
+  } catch (err) {
+    console.error('[tracker] refreshMember failed:', err);
   }
 }
 

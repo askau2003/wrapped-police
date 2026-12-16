@@ -54,6 +54,16 @@ db.exec(`
   );
   CREATE INDEX IF NOT EXISTS idx_enforcements_guild_user ON enforcements (guild_id, user_id);
 
+  CREATE TABLE IF NOT EXISTS pauses (
+    id         INTEGER PRIMARY KEY,
+    guild_id   TEXT    NOT NULL,
+    user_id    TEXT    NOT NULL,
+    started_at INTEGER NOT NULL,
+    until      INTEGER NOT NULL,
+    ended_at   INTEGER
+  );
+  CREATE INDEX IF NOT EXISTS idx_pauses_guild_user ON pauses (guild_id, user_id);
+
   CREATE TABLE IF NOT EXISTS live_boards (
     guild_id   TEXT PRIMARY KEY,
     channel_id TEXT NOT NULL,

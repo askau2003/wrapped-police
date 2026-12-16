@@ -48,10 +48,11 @@ const shameRanking = (users) =>
 const realRanking = (users) => rankBy(users, (u) => u.real >= 1000, (a, b) => b.real - a.real);
 
 function sum(users) {
-  const total = { vc: 0, farmed: 0, bustTotal: 0, busts: { mute: 0, deaf: 0, idle: 0 } };
+  const total = { vc: 0, farmed: 0, paused: 0, bustTotal: 0, busts: { mute: 0, deaf: 0, idle: 0 } };
   for (const u of users) {
     total.vc += u.vc;
     total.farmed += u.farmed;
+    total.paused += u.paused;
     total.bustTotal += u.bustTotal;
     for (const r of Object.keys(total.busts)) total.busts[r] += u.busts[r];
   }
@@ -90,7 +91,10 @@ function groupEmbed({ scope, period, users, userIds }) {
       { name: '🎙️ Most real time', value: realBoard || 'No real time yet' },
       {
         name: '🚜 The Wrapped lie',
-        value: `${formatDuration(total.farmed)} of ${formatDuration(total.vc)} was farmed (${percent(total.farmed, total.vc)})`,
+        value: [
+          `${formatDuration(total.farmed)} of ${formatDuration(total.vc)} was farmed (${percent(total.farmed, total.vc)})`,
+          ...(total.paused > 0 ? [`${formatDuration(total.paused)} was paused (${percent(total.paused, total.vc)})`] : []),
+        ].join('\n'),
       },
       { name: `👢 Disconnected ${times(total.bustTotal)}`, value: breakdown(total.busts) },
     );
@@ -122,6 +126,7 @@ function userEmbed({ scope, period, users, userId }) {
           `Wrapped says ${formatDuration(u.vc)}`,
           `Real time: ${formatDuration(u.real)} (${percent(u.real, u.vc)})`,
           `Farmed: ${formatDuration(u.farmed)} (${percent(u.farmed, u.vc)})`,
+          `Paused: ${formatDuration(u.paused)} (${percent(u.paused, u.vc)})`,
         ].join('\n'),
       },
     );

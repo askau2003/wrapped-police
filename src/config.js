@@ -42,6 +42,7 @@ export const config = {
   exemptChannelIds: idList(process.env.EXEMPT_CHANNEL_IDS),
   graceMs: int(process.env.GRACE_MS, 900_000),
   idleMs: int(process.env.IDLE_MS, 900_000),
+  pauseMs: int(process.env.PAUSE_MS, 3_600_000),
   webhookUrl: process.env.WEBHOOK_URL ?? '',
   dryRun: bool(process.env.DRY_RUN, false),
   reason: process.env.REASON ?? 'Farming voice hours for Discord Wrapped',

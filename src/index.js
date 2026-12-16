@@ -1,9 +1,10 @@
 import { Client, Events, GatewayIntentBits } from 'discord.js';
 import { config, isExempt } from './config.js';
 import { clearDryRunCatch, enforce, graceTimers } from './enforce.js';
-import { onVoiceStateUpdate, startIdleWatch } from './idle.js';
+import { onVoiceStateUpdate, resetSilenceClock, startIdleWatch } from './idle.js';
 import { registerCommands, handleInteraction } from './commands.js';
-import { startTracker, stopTracker, trackVoiceState } from './tracker.js';
+import { endPause, isPaused, startPauses } from './pause.js';
+import { refreshMember, startTracker, stopTracker, trackVoiceState } from './tracker.js';
 import { startLiveBoards } from './live.js';
 
 const client = new Client({
@@ -24,6 +25,8 @@ client.on(Events.VoiceStateUpdate, async (oldState, newState) => {
   if (!member || member.user.bot) return;
   if (!tracked(newState.guild.id)) return;
 
+  if (!newState.channelId) endPause(newState.guild.id, member.id);
+
   trackVoiceState(oldState, newState);
 
   if (config.watch.has('idle')) onVoiceStateUpdate(oldState, newState);
@@ -38,7 +41,7 @@ async function judge(newState) {
 
   if (!offence) clearDryRunCatch(newState.guild.id, member.id);
 
-  if (!offence || isExempt(member, newState.channelId)) {
+  if (!offence || isExempt(member, newState.channelId) || isPaused(newState.guild.id, member.id)) {
     const grace = graceTimers.get(key);
     if (grace) {
       clearTimeout(grace.timer);
@@ -60,7 +63,11 @@ async function judge(newState) {
       graceTimers.delete(key);
       // Re-read live state: the member may have unmuted, left or moved to an exempt channel.
       const current = newState.guild.voiceStates.cache.get(member.id);
-      const stillOffending = current?.member && !isExempt(current.member, current.channelId) && offenceOf(current);
+      const stillOffending =
+        current?.member &&
+        !isExempt(current.member, current.channelId) &&
+        !isPaused(current.guild.id, member.id) &&
+        offenceOf(current);
       if (stillOffending) await enforce(current, stillOffending);
     }, config.graceMs),
   });
@@ -71,6 +78,15 @@ client.once(Events.ClientReady, async (ready) => {
     `Logged in as ${ready.user.tag} — watch=${[...config.watch].join(',')} grace=${config.graceMs}ms idle=${config.idleMs}ms dryRun=${config.dryRun}`,
   );
   if (config.watch.has('idle')) startIdleWatch(ready);
+  // Starting or ending a pause sends no voice update, so timers and statistics are brought up to date here.
+  startPauses(ready, (guildId, userId) => {
+    const guild = ready.guilds.cache.get(guildId);
+    if (!guild) return;
+    refreshMember(guild, userId);
+    resetSilenceClock(guildId, userId);
+    const state = guild.voiceStates.cache.get(userId);
+    if (state?.channelId && state.member) judge(state).catch((err) => console.error('[pause] re-judging failed:', err));
+  });
   startTracker(ready);
   startLiveBoards(ready);
   registerCommands(ready).catch((err) => console.error('[commands] registration failed:', err));
