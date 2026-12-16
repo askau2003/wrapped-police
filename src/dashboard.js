@@ -6,35 +6,35 @@ const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
 export const PERIODS = {
-  '24h': { label: 'Seneste 24 timer', since: (now) => now - DAY },
-  '7d': { label: 'Seneste 7 dage', since: (now) => now - 7 * DAY },
-  '30d': { label: 'Seneste 30 dage', since: (now) => now - 30 * DAY },
-  year: { label: 'I år', since: (now) => new Date(new Date(now).getFullYear(), 0, 1).getTime() },
-  all: { label: 'Altid', since: () => 0 },
+  '24h': { label: 'Last 24 hours', since: (now) => now - DAY },
+  '7d': { label: 'Last 7 days', since: (now) => now - 7 * DAY },
+  '30d': { label: 'Last 30 days', since: (now) => now - 30 * DAY },
+  year: { label: 'This year', since: (now) => new Date(new Date(now).getFullYear(), 0, 1).getTime() },
+  all: { label: 'All time', since: () => 0 },
 };
 
-const REASONS = { mute: 'mute', deaf: 'deafen', idle: 'stilhed' };
+const REASONS = { mute: 'mute', deaf: 'deafen', idle: 'silence' };
 const LEADERBOARD_SIZE = 5;
 
 export function formatDuration(ms) {
-  if (!ms || ms < 1000) return '0 sek';
+  if (!ms || ms < 1000) return '0s';
   const s = Math.floor(ms / 1000);
   const d = Math.floor(s / 86400);
   const h = Math.floor((s % 86400) / 3600);
   const m = Math.floor((s % 3600) / 60);
   const sec = s % 60;
-  if (d > 0) return `${d} d ${h} t`;
-  if (h > 0) return `${h} t ${m} min`;
-  if (m > 0) return `${m} min ${sec} sek`;
-  return `${sec} sek`;
+  if (d > 0) return `${d}d ${h}h`;
+  if (h > 0) return `${h}h ${m}m`;
+  if (m > 0) return `${m}m ${sec}s`;
+  return `${sec}s`;
 }
 
-const times = (n) => `${n} ${n === 1 ? 'gang' : 'gange'}`;
+const times = (n) => `${n} ${n === 1 ? 'time' : 'times'}`;
 
 const percent = (part, whole) =>
-  whole > 0 ? `${((part / whole) * 100).toLocaleString('da-DK', { maximumFractionDigits: 1 })} %` : '–';
+  whole > 0 ? `${((part / whole) * 100).toLocaleString('en-GB', { maximumFractionDigits: 1 })}%` : '–';
 
-const breakdown = (b) => `mute ${b.mute} · deafen ${b.deaf} · stilhed ${b.idle}`;
+const breakdown = (b) => `mute ${b.mute} · deafen ${b.deaf} · silence ${b.idle}`;
 
 const byShame = (a, b) => b.bustTotal - a.bustTotal || b.farmed - a.farmed;
 
@@ -65,8 +65,8 @@ function sum(users) {
 
 function footer(guildId) {
   const since = trackingSince(guildId);
-  const parts = [since ? `Målinger fra ${new Date(since).toLocaleDateString('da-DK')}` : 'Ingen målinger endnu'];
-  if (config.dryRun) parts.push('DRY_RUN: udsmidningerne er simulerede');
+  const parts = [since ? `Tracking since ${new Date(since).toLocaleDateString('en-GB')}` : 'No data yet'];
+  if (config.dryRun) parts.push('DRY_RUN: disconnects are simulated');
   return { text: parts.join(' · ') };
 }
 
@@ -78,26 +78,26 @@ function groupEmbed({ scope, period, users, userIds }) {
 
   const leaderboard = ranked
     .slice(0, LEADERBOARD_SIZE)
-    .map((u, i) => `${i + 1}. <@${u.userId}> — ${u.bustTotal}× · ${formatDuration(u.farmed)} farmet`)
+    .map((u, i) => `${i + 1}. <@${u.userId}> — ${u.bustTotal}× · ${formatDuration(u.farmed)} farmed`)
     .join('\n');
 
   const realBoard = realRanking(scoped)
     .slice(0, LEADERBOARD_SIZE)
-    .map((u, i) => `${i + 1}. <@${u.userId}> — ${formatDuration(u.real)} (${percent(u.real, u.vc)} ægte)`)
+    .map((u, i) => `${i + 1}. <@${u.userId}> — ${formatDuration(u.real)} (${percent(u.real, u.vc)} real)`)
     .join('\n');
 
   return new EmbedBuilder()
     .setColor(0xe03131)
     .setTitle(`🚓 Wrapped Police – ${period.label}`)
-    .setDescription(`Visning: **${scope.label}**`)
+    .setDescription(`Showing: **${scope.label}**`)
     .addFields(
-      { name: '🏆 Most wanted', value: leaderboard || 'Ingen farmere fanget 🎉' },
-      { name: '🎙️ Mest ægte tid', value: realBoard || 'Ingen ægte tid endnu' },
+      { name: '🏆 Most wanted', value: leaderboard || 'No farmers caught 🎉' },
+      { name: '🎙️ Most real time', value: realBoard || 'No real time yet' },
       {
-        name: '🚜 Wrapped-løgn',
-        value: `${formatDuration(total.farmed)} af ${formatDuration(total.vc)} er farmet (${percent(total.farmed, total.vc)})`,
+        name: '🚜 The Wrapped lie',
+        value: `${formatDuration(total.farmed)} of ${formatDuration(total.vc)} was farmed (${percent(total.farmed, total.vc)})`,
       },
-      { name: `👢 Smidt ud ${times(total.bustTotal)}`, value: breakdown(total.busts) },
+      { name: `👢 Disconnected ${times(total.bustTotal)}`, value: breakdown(total.busts) },
     );
 }
 
@@ -108,22 +108,22 @@ function userEmbed({ scope, period, users, userId }) {
 
   const last = u.lastBust
     ? `<t:${Math.floor(u.lastBust.at / 1000)}:R> (${REASONS[u.lastBust.reason]})`
-    : 'Aldrig';
+    : 'Never';
 
   return new EmbedBuilder()
     .setColor(0xe03131)
-    .setTitle(`🚓 Straffeattest – ${period.label}`)
+    .setTitle(`🚓 Rap sheet – ${period.label}`)
     .setDescription(scope.label)
     .addFields(
       {
-        name: '🏆 Placering',
-        value: rank >= 0 ? `Nr. ${rank + 1} af ${ranked.length} på serveren` : 'Ikke på listen – ren som sne 😇',
+        name: '🏆 Rank',
+        value: rank >= 0 ? `#${rank + 1} of ${ranked.length} in the server` : 'Not on the list – clean record 😇',
       },
-      { name: `👢 Smidt ud ${times(u.bustTotal)}`, value: breakdown(u.busts) },
-      { name: '🕐 Seneste udsmidning', value: last },
+      { name: `👢 Disconnected ${times(u.bustTotal)}`, value: breakdown(u.busts) },
+      { name: '🕐 Last disconnect', value: last },
       {
-        name: '🚜 Wrapped-løgn',
-        value: `Wrapped siger ${formatDuration(u.vc)}, ægte tid er ${formatDuration(u.real)} (${percent(u.real, u.vc)})`,
+        name: '🚜 The Wrapped lie',
+        value: `Wrapped says ${formatDuration(u.vc)}, real time is ${formatDuration(u.real)} (${percent(u.real, u.vc)})`,
       },
     );
 }

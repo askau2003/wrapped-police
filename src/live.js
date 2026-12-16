@@ -10,9 +10,9 @@ const MIN_EDIT_GAP_MS = 4_000;
 const MAX_ROWS = 20;
 
 const KINDS = {
-  deaf: { emoji: '🎧', label: 'deafenet' },
-  mute: { emoji: '🔇', label: 'mutet' },
-  silence: { emoji: '🤫', label: 'stille' },
+  deaf: { emoji: '🎧', label: 'deafened' },
+  mute: { emoji: '🔇', label: 'muted' },
+  silence: { emoji: '🤫', label: 'silent' },
 };
 
 export const BOARD_PERMISSIONS = [
@@ -68,21 +68,21 @@ function render({ rows, silenceChannelId }, now) {
   const lines = rows.slice(0, MAX_ROWS).map(({ userId, kind, deadline }) => {
     const { emoji, label } = KINDS[kind];
     const left = remaining(deadline, now);
-    const when = left <= 0 ? 'på vej ud 🚜' : `ude om **${clock(left)}**`;
+    const when = left <= 0 ? 'on the way out 🚜' : `out in **${clock(left)}**`;
     return `${emoji} <@${userId}> ${label} — ${when}`;
   });
-  if (rows.length > MAX_ROWS) lines.push(`… og ${rows.length - MAX_ROWS} mere`);
+  if (rows.length > MAX_ROWS) lines.push(`… and ${rows.length - MAX_ROWS} more`);
 
   const notes = [];
   if (config.watch.has('idle')) {
-    notes.push(silenceChannelId ? `Stilhed måles i <#${silenceChannelId}>.` : 'Ingen voice-kanal at måle stilhed i lige nu.');
+    notes.push(silenceChannelId ? `Silence is measured in <#${silenceChannelId}>.` : 'No voice channel to measure silence in right now.');
   }
 
   return new EmbedBuilder()
     .setColor(0xf59f00)
-    .setTitle('⏱️ Live – hvem er på vej ud?')
-    .setDescription([lines.join('\n') || 'Ingen er på vej ud lige nu 😇', ...notes].join('\n\n'))
-    .setFooter({ text: 'Opdateret' })
+    .setTitle('⏱️ Live – who is on the way out?')
+    .setDescription([lines.join('\n') || 'Nobody is on the way out right now 😇', ...notes].join('\n\n'))
+    .setFooter({ text: 'Updated' })
     .setTimestamp(now);
 }
 

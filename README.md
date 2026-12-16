@@ -15,7 +15,7 @@ Every bust gets posted to a webhook channel, so the whole server can see who got
 1. Create an application at <https://discord.com/developers/applications>.
 2. In the **Bot** tab:
    - Click **Reset Token** and copy the token into `DISCORD_TOKEN`.
-   - Under *Privileged Gateway Intents*, turn on **Server Members Intent**. It is also used to resolve role members for `/timefarm statistik rolle`. Leave **Presence Intent** and **Message Content Intent** off. The bot doesn't use them.
+   - Under *Privileged Gateway Intents*, turn on **Server Members Intent**. It is also used to resolve role members for `/timefarm stats role`. Leave **Presence Intent** and **Message Content Intent** off. The bot doesn't use them.
    - Leave **Requires OAuth2 Code Grant** off, or the invite link fails.
 3. In the **OAuth2 → URL Generator** tab:
    - Under *Scopes*, tick **bot** and **applications.commands** (for `/timefarm`).
@@ -31,7 +31,7 @@ Every bust gets posted to a webhook channel, so the whole server can see who got
 
    - Open the generated URL and pick your server. You can also build the URL yourself: `https://discord.com/oauth2/authorize?client_id=<APPLICATION_ID>&scope=bot+applications.commands&permissions=17845248`
 
-   The bot doesn't need **Speak**, because it joins muted. It doesn't need **Administrator** either, and `/timefarm statistik` needs no extra permissions because it answers through the interaction rather than posting in the channel. Members need **Use Application Commands** (on by default) to run it. Channel-level overrides that deny any of these permissions stop the bot in that channel.
+   The bot doesn't need **Speak**, because it joins muted. It doesn't need **Administrator** either, and `/timefarm stats` needs no extra permissions because it answers through the interaction rather than posting in the channel. Members need **Use Application Commands** (on by default) to run it. Channel-level overrides that deny any of these permissions stop the bot in that channel.
 4. Make sure the bot's highest role sits **above** everyone it should be able to act on — Discord's role hierarchy is enforced server-side regardless of permissions.
 5. Create a webhook in the channel you want the log in (*Channel → Integrations → Webhooks*).
 
@@ -83,7 +83,7 @@ Discord only tells a bot who is speaking in the voice channel the bot itself is 
 
 ## `/timefarm`
 
-The bot logs voice time, self-mute/deafen intervals, silent stretches of at least `IDLE_MS` and disconnects to a local SQLite database (`DB_PATH`). `/timefarm statistik` shows the result as a public embed: a *Most wanted* leaderboard ranked by disconnects, a *Mest ægte tid* leaderboard ranked by real time with each member's share of their voice time that was real, and how much of the server's voice time was farmed. Pass `bruger` for one member's rap sheet (rank, disconnects, last bust, Wrapped time vs. real time), `rolle` to limit the leaderboard to a role, and `periode` for the last 24 hours, 7 days, 30 days or this year.
+The bot logs voice time, self-mute/deafen intervals, silent stretches of at least `IDLE_MS` and disconnects to a local SQLite database (`DB_PATH`). `/timefarm stats` shows the result as a public embed: a *Most wanted* leaderboard ranked by disconnects, a *Most real time* leaderboard ranked by real time with each member's share of their voice time that was real, and how much of the server's voice time was farmed. Pass `user` for one member's rap sheet (rank, disconnects, last bust, Wrapped time vs. real time), `role` to limit the leaderboard to a role, and `period` for the last 24 hours, 7 days, 30 days or this year.
 
 - Farmed time is time spent self-muted, self-deafened or silent for `IDLE_MS` or longer. A silent stretch counts in full, so a member disconnected for silence is credited with roughly `IDLE_MS` (10 minutes by default). Only time while unmuted counts as silence, and shorter silences don't count. Real time is voice time minus farmed time.
 - Exempt users, roles and channels are not tracked, since they are allowed to mute.
