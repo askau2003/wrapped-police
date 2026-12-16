@@ -8,7 +8,7 @@
     "start": "node src/index.js"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=20.6"
   },
   "license": "MIT",
   "dependencies": {
