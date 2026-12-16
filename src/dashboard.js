@@ -123,7 +123,11 @@ function userEmbed({ scope, period, users, userId }) {
       { name: '🕐 Last disconnect', value: last },
       {
         name: '🚜 The Wrapped lie',
-        value: `Wrapped says ${formatDuration(u.vc)}, real time is ${formatDuration(u.real)} (${percent(u.real, u.vc)})`,
+        value: [
+          `Wrapped says ${formatDuration(u.vc)}`,
+          `Real time: ${formatDuration(u.real)} (${percent(u.real, u.vc)})`,
+          `Farmed: ${formatDuration(u.vc - u.real)} (${percent(u.vc - u.real, u.vc)})`,
+        ].join('\n'),
       },
     );
 }
