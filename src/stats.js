@@ -43,8 +43,9 @@ export function getUserStats(guildId, { since = 0, now = Date.now() } = {}) {
   }
 
   for (const u of users.values()) {
-    u.farmed = u.mute + u.deaf + u.silence;
-    u.real = Math.max(0, u.vc - u.farmed);
+    // Intervals clipped at the period edges can add up to slightly more than the voice time.
+    u.farmed = Math.min(u.vc, u.mute + u.deaf + u.silence);
+    u.real = u.vc - u.farmed;
     u.bustTotal = u.busts.mute + u.busts.deaf + u.busts.idle;
   }
   return users;

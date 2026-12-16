@@ -126,7 +126,7 @@ function userEmbed({ scope, period, users, userId }) {
         value: [
           `Wrapped says ${formatDuration(u.vc)}`,
           `Real time: ${formatDuration(u.real)} (${percent(u.real, u.vc)})`,
-          `Farmed: ${formatDuration(u.vc - u.real)} (${percent(u.vc - u.real, u.vc)})`,
+          `Farmed: ${formatDuration(u.farmed)} (${percent(u.farmed, u.vc)})`,
         ].join('\n'),
       },
     );
