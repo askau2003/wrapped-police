@@ -22,13 +22,13 @@ Do you know a guy who joins voice, hits mute, and just… sits there? Farming ho
 1. Create a bot at <https://discord.com/developers/applications>, turn on **Server Members Intent**, and copy the token.
 2. Invite it with `https://discord.com/oauth2/authorize?client_id=<APPLICATION_ID>&scope=bot+applications.commands&permissions=17845248`, and put its role above the members it should act on.
 3. Create a webhook in the channel you want the log in.
-4. Run it (Node 20.6+):
+4. Run it (Node 22.9+):
 
 ```bash
 git clone https://github.com/askau2003/wrapped-police.git && cd wrapped-police
 cp .env.example .env     # fill in DISCORD_TOKEN and WEBHOOK_URL
 npm install
-node --env-file=.env src/index.js
+npm start
 ```
 
 With the example config you should see something like:

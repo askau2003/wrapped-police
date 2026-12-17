@@ -27,16 +27,16 @@
 
 ## Running the bot
 
-Requires Node 20.6+. On NixOS, `nix-shell` gives you Node 22.
+Requires Node 22.9+. On NixOS, `nix-shell` gives you Node 22 and the Python that `npm install` needs to build better-sqlite3.
 
 ```bash
 git clone https://github.com/askau2003/wrapped-police.git && cd wrapped-police
 cp .env.example .env     # fill in DISCORD_TOKEN and WEBHOOK_URL
 npm install
-node --env-file=.env src/index.js
+npm start
 ```
 
-The bot does not load `.env` by itself; it reads plain environment variables. `npm start` therefore only works when they are already set, e.g. via systemd's `EnvironmentFile=` or `set -a && . ./.env && set +a`.
+`npm start` loads `.env` if it exists. Variables that are already set, e.g. via systemd's `EnvironmentFile=`, take precedence.
 
 ## Start with `DRY_RUN=true`
 

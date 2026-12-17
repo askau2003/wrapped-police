@@ -5,10 +5,11 @@
   "type": "module",
   "main": "src/index.js",
   "scripts": {
-    "start": "node src/index.js"
+    "start": "node --env-file-if-exists=.env src/index.js",
+    "test": "DISCORD_TOKEN=test DB_PATH=:memory: TZ=UTC node --test"
   },
   "engines": {
-    "node": ">=20.6"
+    "node": ">=22.9"
   },
   "license": "MIT",
   "dependencies": {
