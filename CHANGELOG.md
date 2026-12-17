@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.3.0](https://github.com/askau2003/wrapped-police/compare/v2.2.0...v2.3.0) (2026-12-17)
+
+
+### Features
+
+* load .env in npm start and add test suite ([44971d9](https://github.com/askau2003/wrapped-police/commit/44971d9acd3cd215a7c1c02dfa6c71a4f653eda5))
+
+
+### Bug Fixes
+
+* **deps:** bump better-sqlite3 from 12.11.1 to 13.2.0 ([#4](https://github.com/askau2003/wrapped-police/issues/4)) ([b013c75](https://github.com/askau2003/wrapped-police/commit/b013c75c3b4567dba805e87a419783fc43976ea3))
+
 ## [2.2.0](https://github.com/askau2003/wrapped-police/compare/v2.1.0...v2.2.0) (2026-12-16)
 
 
