@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.4.0](https://github.com/askau2003/wrapped-police/compare/v2.3.0...v2.4.0) (2026-12-23)
+
+
+### Features
+
+* add admin dashboard ([607ffc0](https://github.com/askau2003/wrapped-police/commit/607ffc02538a048b37bff0d7fc5dbdd488df287b))
+
 ## [2.3.0](https://github.com/askau2003/wrapped-police/compare/v2.2.0...v2.3.0) (2026-12-17)
 
 
