@@ -33,6 +33,14 @@ for (const entry of watch) {
   }
 }
 
+const adminPort = int(process.env.ADMIN_PORT, 0);
+const adminHost = process.env.ADMIN_HOST || '127.0.0.1';
+const adminPassword = process.env.ADMIN_PASSWORD ?? '';
+if (adminPort > 65_535) throw new Error(`ADMIN_PORT must be at most 65535, got ${adminPort}.`);
+if (adminPort > 0 && !adminPassword && !['127.0.0.1', '::1', 'localhost'].includes(adminHost)) {
+  throw new Error('ADMIN_PASSWORD is required when ADMIN_HOST is not a loopback address.');
+}
+
 export const config = {
   token,
   watch,
@@ -45,6 +53,9 @@ export const config = {
   pauseMs: int(process.env.PAUSE_MS, 3_600_000),
   webhookUrl: process.env.WEBHOOK_URL ?? '',
   dryRun: bool(process.env.DRY_RUN, false),
+  adminPort,
+  adminHost,
+  adminPassword,
   reason: process.env.REASON ?? 'Farming voice hours for Discord Wrapped',
 };
 

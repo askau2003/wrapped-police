@@ -1,4 +1,5 @@
 import { Client, Events, GatewayIntentBits } from 'discord.js';
+import { startAdmin } from './admin.js';
 import { config, isExempt } from './config.js';
 import { clearDryRunCatch, enforce, graceTimers } from './enforce.js';
 import { onVoiceStateUpdate, resetSilenceClock, startIdleWatch } from './idle.js';
@@ -89,6 +90,7 @@ client.once(Events.ClientReady, async (ready) => {
   });
   startTracker(ready);
   startLiveBoards(ready);
+  startAdmin(ready);
   registerCommands(ready).catch((err) => console.error('[commands] registration failed:', err));
 
   // Members who were already muted before startup never send a voice update, so they'd escape forever.

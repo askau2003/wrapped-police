@@ -16,6 +16,7 @@ Do you know a guy who joins voice, hits mute, and just… sits there? Farming ho
 - **Silence:** the bot sits in the busiest channel and disconnects anyone who hasn't talked for 15 minutes.
 - **Public shaming:** every bust is posted to a webhook channel.
 - **`/timefarm`:** leaderboards of real vs. farmed voice time, a live countdown board, and a daily pause allowance.
+- **Admin dashboard:** an optional local web page with who is in voice, countdowns, statistics and pause buttons.
 
 ## Quick start
 
@@ -59,6 +60,7 @@ Full walkthrough with every permission explained: [docs/setup.md](docs/setup.md)
 | `WATCH` | `mute,deaf,idle` | Which states trigger a disconnect. |
 | `GRACE_MS` / `IDLE_MS` | `900000` | Time allowed muted / silent before a disconnect. |
 | `DRY_RUN` | `false` | Log the decision without acting. |
+| `ADMIN_PORT` | `0` | Port for the [admin dashboard](docs/behaviour.md#admin-dashboard). `0` = off. |
 
 All variables, including exemptions: [docs/configuration.md](docs/configuration.md). Exact rules for mute, silence and every command: [docs/behaviour.md](docs/behaviour.md).
 

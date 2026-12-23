@@ -26,6 +26,8 @@ const key = (guildId, userId) => `${guildId}:${userId}`;
 
 export const isPaused = (guildId, userId) => active.has(key(guildId, userId));
 
+export const pausedUntil = (guildId, userId) => active.get(key(guildId, userId))?.until ?? null;
+
 export const midnightAfter = (now) => {
   const d = new Date(now);
   d.setHours(24, 0, 0, 0);

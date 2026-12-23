@@ -56,3 +56,19 @@ Gives a member a break from the bot. `/timefarm pause` pauses you, `/timefarm pa
 - While paused, a member is not disconnected and doesn't show on the live board. Their voice time still counts, but as *paused* rather than real or farmed.
 - When the pause ends, the mute/deafen grace period and the silence clock start over.
 - Pauses survive restarts.
+
+## Admin dashboard
+
+Set `ADMIN_PORT`, e.g. to `8787`, and open `http://localhost:8787` on the machine running the bot. The page refreshes every 5 seconds and shows, per server:
+
+- everyone in voice, their state, and the countdown to their disconnect,
+- **Pause** and **Resume** buttons, which use the same daily allowance as `/timefarm pause` and are logged to the webhook, but not announced in a text channel,
+- voice time split into real, farmed and paused for each member, and the 20 latest disconnects,
+- the active settings. They are read-only, since they come from environment variables.
+
+By default the dashboard only answers on the machine itself. To reach it from elsewhere, either:
+
+- tunnel it: `ssh -L 8787:localhost:8787 <server>`, then open `http://localhost:8787`, or
+- set `ADMIN_HOST` to another address, together with `ADMIN_PASSWORD`. The browser asks for the password; any username works. The traffic is plain HTTP, so only do this on a trusted network such as a VPN, or behind an HTTPS proxy.
+
+Without a password, only requests addressed to `localhost`, `127.0.0.1` or `[::1]` are accepted, which stops other websites from reaching the dashboard through your browser.

@@ -17,5 +17,8 @@ All settings are environment variables. [`.env.example`](../.env.example) lists 
 | `DRY_RUN` | `false` | Log the decision without acting. `.env.example` sets it to `true`. |
 | `REASON` | see `.env.example` | Audit-log reason. |
 | `DB_PATH` | `./data/wrapped-police.db` | SQLite file for `/timefarm` statistics. |
+| `ADMIN_PORT` | `0` | Port for the [admin dashboard](behaviour.md#admin-dashboard). `0` = off. |
+| `ADMIN_HOST` | `127.0.0.1` | Address the dashboard listens on. |
+| `ADMIN_PASSWORD` | empty | Dashboard password. Required when `ADMIN_HOST` is not a loopback address. |
 
 Discord's client sets *self-mute* whenever a user self-deafens, so `WATCH=mute` alone already catches deafened users.

@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wrapped Police – admin</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: light-dark(#f9f9f9, #0b0b0b);
+    --surface: light-dark(#ffffff, #191919);
+    --ink: light-dark(#191919, #efefef);
+    --muted: light-dark(#666666, #9c9c9c);
+    --line: light-dark(#e7e7e7, #303030);
+    --real: light-dark(#257de0, #338ced);
+    --farmed: light-dark(#f47230, #e76624);
+    --paused: light-dark(#00b894, #00a888);
+    --critical: #dc3c3d;
+    --warning: #fbb315;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
+  main, header { max-width: 1100px; margin: 0 auto; padding: 0 20px; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding-block: 20px; }
+  h1 { font-size: 20px; margin: 0; }
+  h2 { font-size: 16px; margin: 0 0 8px; }
+  #status { color: var(--muted); margin-right: auto; }
+  select, button { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; }
+  button { cursor: pointer; }
+  button:disabled { cursor: default; color: var(--muted); }
+  :focus-visible { outline: 2px solid var(--real); outline-offset: 2px; }
+  section { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; margin-bottom: 16px; }
+  .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+  .scroll { overflow-x: auto; }
+  .tall { max-height: 480px; overflow-y: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-weight: 500; font-size: 13px; color: var(--muted); }
+  th, td { padding: 7px 12px 7px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .notice { border-left: 4px solid var(--warning); }
+  .notice.bad { border-left-color: var(--critical); }
+  .empty, .legend { color: var(--muted); }
+  .legend { display: flex; gap: 16px; font-size: 13px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+  .bar { display: flex; gap: 2px; width: 160px; height: 10px; }
+  .bar i { border-radius: 2px; min-width: 2px; }
+  .real { background: var(--real); } .farmed { background: var(--farmed); } .paused { background: var(--paused); }
+  dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin: 0; }
+  dt { font-size: 13px; color: var(--muted); }
+  dd { margin: 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🚓 Wrapped Police</h1>
+  <span id="status">Loading…</span>
+  <select id="guild" aria-label="Server"></select>
+</header>
+<main>
+  <div id="notices" role="status"></div>
+  <section><h2>In voice now</h2><div class="scroll" id="voice"></div></section>
+  <section>
+    <div class="head">
+      <h2>Voice time</h2>
+      <div class="legend"><span><i class="real"></i>Real</span><span><i class="farmed"></i>Farmed</span><span><i class="paused"></i>Paused</span></div>
+      <select id="period" aria-label="Period"></select>
+    </div>
+    <div class="scroll tall" id="stats"></div>
+  </section>
+  <section><h2>Latest disconnects</h2><div class="scroll" id="busts"></div></section>
+  <section><h2>Settings</h2><dl id="settings"></dl></section>
+</main>
+<script>
+  const REFRESH_MS = 5000;
+  const $ = (id) => document.getElementById(id);
+  const REASONS = { mute: 'Muted', deaf: 'Deafened', idle: 'Silent' };
+  let data = null;
+  let receivedAt = 0;
+  let actionError = '';
+  let requestId = 0;
+
+  const el = (tag, props = {}, ...children) => {
+    const node = Object.assign(document.createElement(tag), props);
+    node.append(...children);
+    return node;
+  };
+
+  const duration = (ms) => {
+    const s = Math.floor(ms / 1000);
+    const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
+    if (d) return `${d}d ${h}h`;
+    if (h) return `${h}h ${m}m`;
+    if (m) return `${m}m ${s % 60}s`;
+    return `${s}s`;
+  };
+  const clock = (ms) => {
+    const s = Math.max(0, Math.ceil(ms / 1000));
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  };
+  const serverNow = () => data.now + performance.now() - receivedAt;
+  const name = (id) => data.guild.names[id] ?? id;
+
+  function table(target, columns, rows, empty) {
+    if (!rows.length) return $(target).replaceChildren(el('p', { className: 'empty', textContent: empty }));
+    const cls = (c) => (c.num ? 'num' : '');
+    $(target).replaceChildren(
+      el('table', {},
+        el('thead', {}, el('tr', {}, ...columns.map((c) => el('th', { scope: 'col', className: cls(c), textContent: c.title })))),
+        el('tbody', {}, ...rows.map((r) => el('tr', {}, ...columns.map((c) => el('td', { className: cls(c) }, c.cell(r)))))),
+      ),
+    );
+  }
+
+  function options(select, items, value) {
+    const wanted = JSON.stringify(items);
+    if (select.dataset.items !== wanted) {
+      select.dataset.items = wanted;
+      select.replaceChildren(...items.map(([v, label]) => new Option(label, v)));
+    }
+    select.value = value;
+  }
+
+  function countdown(member) {
+    const until = member.pausedUntil ?? member.deadline;
+    if (member.exempt && !member.pausedUntil) return 'Exempt';
+    if (!until) return '–';
+    const node = el('span');
+    node.dataset.until = until;
+    node.dataset.label = member.pausedUntil ? 'Paused for' : 'Out in';
+    return node;
+  }
+
+  function tick() {
+    if (!data) return;
+    for (const node of document.querySelectorAll('[data-until]')) {
+      node.textContent = `${node.dataset.label} ${clock(node.dataset.until - serverNow())}`;
+    }
+  }
+
+  function pauseButton(member) {
+    const action = member.pausedUntil ? 'resume' : 'pause';
+    const button = el('button', {
+      type: 'button',
+      textContent: action === 'pause' ? 'Pause' : 'Resume',
+      disabled: action === 'pause' && member.pauseLeft < 1000,
+      onclick: () => changePause(action, member.userId, button),
+    });
+    button.dataset.user = member.userId;
+    button.setAttribute('aria-label', `${button.textContent} ${name(member.userId)}`);
+    return button;
+  }
+
+  function bar(user) {
+    const parts = ['real', 'farmed', 'paused'].filter((k) => user[k] > 0);
+    const label = parts.map((k) => `${k} ${Math.round((user[k] / user.vc) * 100)}%`).join(', ');
+    const node = el('div', { className: 'bar', title: label }, ...parts.map((k) => {
+      const part = el('i', { className: k });
+      part.style.flex = user[k];
+      return part;
+    }));
+    node.setAttribute('role', 'img');
+    node.setAttribute('aria-label', label || 'No voice time');
+    return node;
+  }
+
+  function render() {
+    const { guild, settings: s } = data;
+    $('status').textContent = `${data.bot} · ${data.connected ? 'connected' : 'reconnecting to Discord'} · up ${duration(data.uptime)}`;
+    options($('guild'), data.guilds.map((g) => [g.id, g.name]), guild?.id ?? '');
+    options($('period'), data.periods.map((p) => [p.key, p.label]), data.period);
+
+    const notices = [];
+    if (actionError) notices.push(['bad', `⚠️ ${actionError}`]);
+    if (!guild) notices.push(['bad', '⚠️ The bot is not in any server it is allowed to act in.']);
+    else if (!guild.canDisconnect) notices.push(['bad', '⚠️ The bot lacks Move Members and cannot disconnect anyone here.']);
+    if (s.dryRun) notices.push(['', '🧪 DRY_RUN is on: disconnects are only simulated.']);
+    showNotices(notices);
+
+    const minutes = (ms) => (ms === 0 ? 'Instant' : duration(ms));
+    $('settings').replaceChildren(...[
+      ['Watching', s.watch.join(', ') || 'nothing'],
+      ['Mute/deafen limit', minutes(s.graceMs)],
+      ['Silence limit', minutes(s.idleMs)],
+      ['Daily pause', duration(s.pauseMs)],
+      ['Dry run', s.dryRun ? 'On' : 'Off'],
+      ['Webhook log', s.webhook ? 'On' : 'Off'],
+      ['Exempt', `${s.exemptUsers} users, ${s.exemptRoles} roles, ${s.exemptChannels} channels`],
+      ['Tracking since', guild?.trackingSince ? new Date(guild.trackingSince).toLocaleDateString() : 'No data yet'],
+    ].map(([k, v]) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: v }))));
+
+    const focused = document.activeElement?.dataset?.user;
+    table('voice', [
+      { title: 'Member', cell: (m) => name(m.userId) },
+      { title: 'Channel', cell: (m) => m.channel },
+      { title: 'State', cell: (m) => ({ deafened: '🎧 Deafened', muted: '🔇 Muted', unmuted: '🎙️ Unmuted' })[m.state] },
+      { title: 'Timer', cell: countdown },
+      { title: 'Pause left today', num: true, cell: (m) => duration(m.pauseLeft) },
+      { title: '', num: true, cell: pauseButton },
+    ], guild?.voice ?? [], 'Nobody is in voice right now.');
+    if (focused) document.querySelector(`button[data-user="${CSS.escape(focused)}"]`)?.focus();
+
+    table('stats', [
+      { title: 'Member', cell: (u) => name(u.userId) },
+      { title: 'Split', cell: bar },
+      { title: 'Total', num: true, cell: (u) => duration(u.vc) },
+      { title: 'Real', num: true, cell: (u) => duration(u.real) },
+      { title: 'Farmed', num: true, cell: (u) => duration(u.farmed) },
+      { title: 'Paused', num: true, cell: (u) => duration(u.paused) },
+      { title: 'Disconnects', num: true, cell: (u) => String(u.bustTotal) },
+    ], guild?.stats ?? [], 'No voice time in this period.');
+
+    table('busts', [
+      { title: 'Member', cell: (b) => name(b.userId) },
+      { title: 'Reason', cell: (b) => REASONS[b.reason] + (b.dryRun ? ' (simulated)' : '') },
+      { title: 'When', cell: (b) => new Date(b.at).toLocaleString() },
+    ], guild?.busts ?? [], 'Nobody has been disconnected yet.');
+    tick();
+  }
+
+  function showNotices(notices) {
+    const wanted = JSON.stringify(notices);
+    if ($('notices').dataset.shown === wanted) return;
+    $('notices').dataset.shown = wanted;
+    $('notices').replaceChildren(...notices.map(([kind, text]) => el('section', { className: `notice ${kind}`, textContent: text })));
+  }
+
+  async function load() {
+    const id = ++requestId;
+    try {
+      const query = new URLSearchParams({ guild: $('guild').value, period: $('period').value });
+      const response = await fetch(`/api/state?${query}`, { signal: AbortSignal.timeout(10_000) });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error);
+      if (id !== requestId) return;
+      data = body;
+      receivedAt = performance.now();
+      render();
+    } catch (err) {
+      if (id !== requestId) return;
+      $('status').textContent = 'Not connected';
+      showNotices([['bad', `⚠️ Could not reach the bot, so what you see may be out of date. (${err.message})`]]);
+    }
+  }
+
+  async function changePause(action, userId, button) {
+    button.disabled = true;
+    actionError = '';
+    try {
+      const response = await fetch(`/api/${action}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ guildId: data.guild.id, userId }),
+      });
+      if (!response.ok) actionError = (await response.json()).error;
+    } catch (err) {
+      actionError = err.message;
+    }
+    await load();
+  }
+
+  $('guild').onchange = load;
+  $('period').onchange = load;
+  setInterval(tick, 1000);
+  setInterval(load, REFRESH_MS);
+  load();
+</script>
+</body>
+</html>

@@ -37,7 +37,7 @@ const inFlight = new Set();
 const remaining = (deadline, now) => Math.max(0, Math.ceil((deadline - now) / 1000));
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
-function timers(guild, now) {
+export function timers(guild, now) {
   const soonest = new Map();
   const offer = (userId, deadline) => {
     const current = soonest.get(userId);
