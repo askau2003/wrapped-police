@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { PermissionFlagsBits } from 'discord.js';
@@ -14,6 +14,9 @@ const page = readFileSync(new URL('./admin.html', import.meta.url));
 const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
 const MAX_BODY_BYTES = 1_024;
 const MAX_NAME_LOOKUPS = 100;
+const LOGIN_COOKIE = 'wrapped-police-login';
+const DAY_MS = 86_400_000;
+const LOGIN_MS = 30 * DAY_MS;
 
 const recent = db.prepare(
   'SELECT user_id, reason, at, dry_run FROM enforcements WHERE guild_id = ? ORDER BY at DESC, id DESC LIMIT 20',
@@ -28,18 +31,41 @@ class HttpError extends Error {
 
 const digest = (value) => createHash('sha256').update(value).digest();
 
+const sameSecret = (a, b) => timingSafeEqual(digest(a), digest(b));
+
+// Keyed with the bot token too, so a leaked cookie can't be used to guess the password offline.
+const sign = (expires) =>
+  createHmac('sha256', JSON.stringify([config.token, config.adminPassword])).update(String(expires)).digest('base64url');
+
+function loginExpiry(req) {
+  const prefix = `${LOGIN_COOKIE}=`;
+  const cookie = (req.headers.cookie ?? '').split('; ').find((entry) => entry.startsWith(prefix));
+  const [expires, signature = ''] = (cookie?.slice(prefix.length) ?? '').split('.');
+  return sameSecret(signature, sign(expires)) && Number(expires) > Date.now() ? Number(expires) : 0;
+}
+
+function loginCookie(req) {
+  const expires = Date.now() + LOGIN_MS;
+  const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+  return `${LOGIN_COOKIE}=${expires}.${sign(expires)}; Max-Age=${LOGIN_MS / 1000}; Path=/; HttpOnly; SameSite=Lax${secure}`;
+}
+
+// Returns a login cookie to set when the browser needs a new one.
 function authorize(req) {
   if (!config.adminPassword) {
     // Blocks DNS rebinding: a hostile website can point its own name at 127.0.0.1.
     if (!LOCAL_HOST.test(req.headers.host ?? '')) throw new HttpError(403, 'Set ADMIN_PASSWORD to use another hostname.');
-    return;
+    return undefined;
   }
+  const expiry = loginExpiry(req);
+  if (expiry) return expiry - Date.now() < LOGIN_MS - DAY_MS ? loginCookie(req) : undefined;
   const [scheme, encoded = ''] = (req.headers.authorization ?? '').split(' ');
   const credentials = Buffer.from(encoded, 'base64').toString();
   const password = credentials.slice(credentials.indexOf(':') + 1);
-  if (scheme.toLowerCase() !== 'basic' || !timingSafeEqual(digest(password), digest(config.adminPassword))) {
+  if (scheme.toLowerCase() !== 'basic' || !sameSecret(password, config.adminPassword)) {
     throw new HttpError(401, 'Password required.');
   }
+  return loginCookie(req);
 }
 
 const activeGuilds = (client) =>
@@ -170,7 +196,6 @@ async function changePause(client, req, action) {
 }
 
 async function route(client, req) {
-  authorize(req);
   const { pathname, searchParams } = new URL(req.url, 'http://localhost');
   const key = `${req.method} ${pathname}`;
   if (key === 'GET /') return page;
@@ -194,6 +219,8 @@ export function createAdminServer(client) {
     let body;
     const headers = { ...HEADERS };
     try {
+      const cookie = authorize(req);
+      if (cookie) headers['set-cookie'] = cookie;
       body = await route(client, req);
     } catch (err) {
       status = err instanceof HttpError ? err.status : 500;

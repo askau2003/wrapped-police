@@ -86,3 +86,36 @@ test('a configured password is required', async () => {
   assert.equal((await call('/', auth('wrong'))).status, 401);
   assert.equal((await call('/', auth('hemmelig:kø'))).status, 200);
 });
+
+test('a login is remembered for 30 days and renewed while in use', async (t) => {
+  const DAY = 86_400_000;
+  config.adminPassword = 'secret';
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const authorization = `Basic ${Buffer.from('admin:secret').toString('base64')}`;
+  const login = (await call('/', { headers: { authorization } })).headers['set-cookie'][0];
+  assert.match(login, /; HttpOnly; SameSite=Lax$/);
+  const cookie = login.split(';')[0];
+  const visit = (value) => call('/api/state', { headers: { cookie: `other=1; ${value}` } });
+
+  const fresh = await visit(cookie);
+  assert.equal(fresh.status, 200);
+  assert.equal(fresh.headers['set-cookie'], undefined);
+  assert.equal((await visit(cookie.replace('=', '=9'))).status, 401);
+  assert.equal((await visit('wrapped-police-login=')).status, 401);
+
+  t.mock.timers.tick(29 * DAY);
+  const renewed = (await visit(cookie)).headers['set-cookie'][0].split(';')[0];
+  t.mock.timers.tick(2 * DAY);
+  assert.equal((await visit(cookie)).status, 401);
+  assert.equal((await visit(renewed)).status, 200);
+
+  config.adminPassword = 'changed';
+  assert.equal((await visit(renewed)).status, 401);
+});
+
+test('the login cookie is HTTPS-only behind an HTTPS proxy', async () => {
+  config.adminPassword = 'secret';
+  const authorization = `Basic ${Buffer.from('admin:secret').toString('base64')}`;
+  const { headers } = await call('/', { headers: { authorization, 'x-forwarded-proto': 'https' } });
+  assert.match(headers['set-cookie'][0], /; Secure$/);
+});
