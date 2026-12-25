@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.5.0](https://github.com/askau2003/wrapped-police/compare/v2.4.0...v2.5.0) (2026-12-25)
+
+
+### Features
+
+* **admin:** remember dashboard logins for 30 days ([99e0758](https://github.com/askau2003/wrapped-police/commit/99e075830f7b717229c9ffe66c5d5d645080b51c))
+
 ## [2.4.0](https://github.com/askau2003/wrapped-police/compare/v2.3.0...v2.4.0) (2026-12-23)
 
 
