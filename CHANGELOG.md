@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.6.0](https://github.com/askau2003/wrapped-police/compare/v2.5.0...v2.6.0) (2026-12-26)
+
+
+### Features
+
+* sort admin tables and rank stats by farmed time ([b9dc69a](https://github.com/askau2003/wrapped-police/commit/b9dc69a2b6546b7d7df7cafc69d099fab3a1ecdf))
+
 ## [2.5.0](https://github.com/askau2003/wrapped-police/compare/v2.4.0...v2.5.0) (2026-12-25)
 
 
