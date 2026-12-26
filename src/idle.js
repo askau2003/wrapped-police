@@ -17,7 +17,7 @@ const watchedMembers = (channel) =>
     (member) => !member.user.bot && !isExempt(member, channel.id) && !isPaused(channel.guild.id, member.id),
   );
 
-function pickChannel(guild) {
+export function pickChannel(guild, currentId) {
   let best = null;
   let bestCount = 0;
   for (const channel of guild.channels.cache.values()) {
@@ -25,7 +25,8 @@ function pickChannel(guild) {
     if (channel.id === guild.afkChannelId || config.exemptChannelIds.has(channel.id)) continue;
     if (!channel.joinable) continue;
     const count = watchedMembers(channel).size;
-    if (count > bestCount) {
+    // Moving restarts everyone's silence clock, so a tie keeps the bot where it is.
+    if (count > bestCount || (count > 0 && count === bestCount && channel.id === currentId)) {
       best = channel;
       bestCount = count;
     }
@@ -79,7 +80,7 @@ async function checkGuild(guild) {
   // Kicks are checked every tick so they land on time, but hopping channels that often would be noisy.
   if (!currentId || now - (lastPick.get(guild.id) ?? 0) >= PICK_EVERY_MS) {
     lastPick.set(guild.id, now);
-    const target = pickChannel(guild);
+    const target = pickChannel(guild, currentId);
     if (!target) {
       connection?.destroy();
       return;
