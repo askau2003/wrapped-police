@@ -36,6 +36,11 @@
   table { width: 100%; border-collapse: collapse; }
   th { text-align: left; font-weight: 500; font-size: 13px; color: var(--muted); }
   th, td { padding: 7px 12px 7px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th button { padding: 0; border: 0; background: none; }
+  th button:hover, th[aria-sort] button { color: var(--ink); }
+  th button::after { content: '▼' / ''; margin-left: 4px; font-size: 10px; visibility: hidden; }
+  th[aria-sort] button::after { visibility: visible; }
+  th[aria-sort='ascending'] button::after { content: '▲' / ''; }
   tr:last-child td { border-bottom: 0; }
   .num { text-align: right; font-variant-numeric: tabular-nums; }
   .notice { border-left: 4px solid var(--warning); }
@@ -75,6 +80,12 @@
   const REFRESH_MS = 5000;
   const $ = (id) => document.getElementById(id);
   const REASONS = { mute: 'Muted', deaf: 'Deafened', idle: 'Silent' };
+  const STATES = { deafened: '🎧 Deafened', muted: '🔇 Muted', unmuted: '🎙️ Unmuted' };
+  const sorting = {
+    voice: { title: 'Timer', desc: false },
+    stats: { title: 'Disconnects', desc: true },
+    busts: { title: 'When', desc: true },
+  };
   let data = null;
   let receivedAt = 0;
   let actionError = '';
@@ -101,15 +112,48 @@
   const serverNow = () => data.now + performance.now() - receivedAt;
   const name = (id) => data.guild.names[id] ?? id;
 
+  function sortRows(target, columns, rows) {
+    const { title, desc } = sorting[target];
+    const { value } = columns.find((c) => c.title === title);
+    return [...rows].sort((a, b) => {
+      const x = value(a), y = value(b);
+      // Rows without a value stay at the bottom in both directions.
+      if (x === null || y === null) return (x === null) - (y === null);
+      const order = typeof x === 'string' ? x.localeCompare(y, undefined, { numeric: true }) : x - y;
+      return desc ? -order : order;
+    });
+  }
+
+  function header(target, column) {
+    const th = el('th', { scope: 'col', className: column.num ? 'num' : '' });
+    if (!column.value) return th;
+    const sort = sorting[target];
+    const active = sort.title === column.title;
+    if (active) th.setAttribute('aria-sort', sort.desc ? 'descending' : 'ascending');
+    const button = el('button', {
+      type: 'button',
+      textContent: column.title,
+      onclick: () => {
+        sorting[target] = { title: column.title, desc: active ? !sort.desc : !!(column.num || column.desc) };
+        render();
+      },
+    });
+    button.dataset.focus = `sort:${column.title}`;
+    th.append(button);
+    return th;
+  }
+
   function table(target, columns, rows, empty) {
+    const focused = $(target).contains(document.activeElement) && document.activeElement.dataset.focus;
     if (!rows.length) return $(target).replaceChildren(el('p', { className: 'empty', textContent: empty }));
     const cls = (c) => (c.num ? 'num' : '');
     $(target).replaceChildren(
       el('table', {},
-        el('thead', {}, el('tr', {}, ...columns.map((c) => el('th', { scope: 'col', className: cls(c), textContent: c.title })))),
-        el('tbody', {}, ...rows.map((r) => el('tr', {}, ...columns.map((c) => el('td', { className: cls(c) }, c.cell(r)))))),
+        el('thead', {}, el('tr', {}, ...columns.map((c) => header(target, c)))),
+        el('tbody', {}, ...sortRows(target, columns, rows).map((r) => el('tr', {}, ...columns.map((c) => el('td', { className: cls(c) }, c.cell(r)))))),
       ),
     );
+    if (focused) $(target).querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
   }
 
   function options(select, items, value) {
@@ -146,7 +190,7 @@
       disabled: action === 'pause' && member.pauseLeft < 1000,
       onclick: () => changePause(action, member.userId, button),
     });
-    button.dataset.user = member.userId;
+    button.dataset.focus = `pause:${member.userId}`;
     button.setAttribute('aria-label', `${button.textContent} ${name(member.userId)}`);
     return button;
   }
@@ -189,31 +233,29 @@
       ['Tracking since', guild?.trackingSince ? new Date(guild.trackingSince).toLocaleDateString() : 'No data yet'],
     ].map(([k, v]) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: v }))));
 
-    const focused = document.activeElement?.dataset?.user;
     table('voice', [
-      { title: 'Member', cell: (m) => name(m.userId) },
-      { title: 'Channel', cell: (m) => m.channel },
-      { title: 'State', cell: (m) => ({ deafened: '🎧 Deafened', muted: '🔇 Muted', unmuted: '🎙️ Unmuted' })[m.state] },
-      { title: 'Timer', cell: countdown },
-      { title: 'Pause left today', num: true, cell: (m) => duration(m.pauseLeft) },
+      { title: 'Member', value: (m) => name(m.userId), cell: (m) => name(m.userId) },
+      { title: 'Channel', value: (m) => m.channel, cell: (m) => m.channel },
+      { title: 'State', value: (m) => m.state, cell: (m) => STATES[m.state] },
+      { title: 'Timer', value: (m) => m.pausedUntil ?? (m.exempt ? null : m.deadline), cell: countdown },
+      { title: 'Pause left today', num: true, value: (m) => m.pauseLeft, cell: (m) => duration(m.pauseLeft) },
       { title: '', num: true, cell: pauseButton },
     ], guild?.voice ?? [], 'Nobody is in voice right now.');
-    if (focused) document.querySelector(`button[data-user="${CSS.escape(focused)}"]`)?.focus();
 
     table('stats', [
-      { title: 'Member', cell: (u) => name(u.userId) },
-      { title: 'Split', cell: bar },
-      { title: 'Total', num: true, cell: (u) => duration(u.vc) },
-      { title: 'Real', num: true, cell: (u) => duration(u.real) },
-      { title: 'Farmed', num: true, cell: (u) => duration(u.farmed) },
-      { title: 'Paused', num: true, cell: (u) => duration(u.paused) },
-      { title: 'Disconnects', num: true, cell: (u) => String(u.bustTotal) },
+      { title: 'Member', value: (u) => name(u.userId), cell: (u) => name(u.userId) },
+      { title: 'Split', desc: true, value: (u) => (u.vc ? u.farmed / u.vc : null), cell: bar },
+      { title: 'Total', num: true, value: (u) => u.vc, cell: (u) => duration(u.vc) },
+      { title: 'Real', num: true, value: (u) => u.real, cell: (u) => duration(u.real) },
+      { title: 'Farmed', num: true, value: (u) => u.farmed, cell: (u) => duration(u.farmed) },
+      { title: 'Paused', num: true, value: (u) => u.paused, cell: (u) => duration(u.paused) },
+      { title: 'Disconnects', num: true, value: (u) => u.bustTotal, cell: (u) => String(u.bustTotal) },
     ], guild?.stats ?? [], 'No voice time in this period.');
 
     table('busts', [
-      { title: 'Member', cell: (b) => name(b.userId) },
-      { title: 'Reason', cell: (b) => REASONS[b.reason] + (b.dryRun ? ' (simulated)' : '') },
-      { title: 'When', cell: (b) => new Date(b.at).toLocaleString() },
+      { title: 'Member', value: (b) => name(b.userId), cell: (b) => name(b.userId) },
+      { title: 'Reason', value: (b) => REASONS[b.reason], cell: (b) => REASONS[b.reason] + (b.dryRun ? ' (simulated)' : '') },
+      { title: 'When', desc: true, value: (b) => b.at, cell: (b) => new Date(b.at).toLocaleString() },
     ], guild?.busts ?? [], 'Nobody has been disconnected yet.');
     tick();
   }

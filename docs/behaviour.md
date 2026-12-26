@@ -20,13 +20,13 @@ Discord only tells a bot who is speaking in the voice channel the bot itself is 
 
 The bot logs voice time, self-mute/deafen intervals, silent stretches of at least `IDLE_MS` and disconnects to a local SQLite database (`DB_PATH`). `/timefarm stats` shows the result as a public embed with:
 
-- a *Most wanted* leaderboard ranked by disconnects,
+- a *Most farmed time* leaderboard ranked by farmed time, with each member's farmed share and disconnects,
 - a *Most real time* leaderboard ranked by real time, with each member's share of their voice time that was real,
 - how much of the server's voice time was farmed.
 
 | Option | Effect |
 | --- | --- |
-| `user` | One member's rap sheet: rank, disconnects, last bust, and Wrapped time split into real, farmed and paused time with their shares. |
+| `user` | One member's rap sheet: farmed time rank, disconnects, last bust, and Wrapped time split into real, farmed and paused time with their shares. |
 | `role` | Limit the leaderboard to a role. |
 | `period` | Last 24 hours, 7 days, 30 days or this year. Default: all time. |
 
@@ -64,6 +64,7 @@ Set `ADMIN_PORT`, e.g. to `8787`, and open `http://localhost:8787` on the machin
 - everyone in voice, their state, and the countdown to their disconnect,
 - **Pause** and **Resume** buttons, which use the same daily allowance as `/timefarm pause` and are logged to the webhook, but not announced in a text channel,
 - voice time split into real, farmed and paused for each member, and the 20 latest disconnects,
+- tables you can sort by clicking a column heading (*Split* sorts by farmed share),
 - the active settings. They are read-only, since they come from environment variables.
 
 By default the dashboard only answers on the machine itself. To reach it from elsewhere, either:

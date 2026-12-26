@@ -42,8 +42,7 @@ const rankBy = (users, keep, order) =>
     .filter(keep)
     .sort(order);
 
-const shameRanking = (users) =>
-  rankBy(users, (u) => u.bustTotal > 0 || u.farmed >= 1000, (a, b) => b.bustTotal - a.bustTotal || b.farmed - a.farmed);
+const farmedRanking = (users) => rankBy(users, (u) => u.farmed >= 1000, (a, b) => b.farmed - a.farmed);
 
 const realRanking = (users) => rankBy(users, (u) => u.real >= 1000, (a, b) => b.real - a.real);
 
@@ -69,12 +68,12 @@ function footer(guildId) {
 function groupEmbed({ scope, period, users, userIds }) {
   const inScope = userIds ? new Set(userIds) : null;
   const scoped = new Map([...users].filter(([id]) => !inScope || inScope.has(id)));
-  const ranked = shameRanking(scoped);
+  const ranked = farmedRanking(scoped);
   const total = sum(scoped.values());
 
   const leaderboard = ranked
     .slice(0, LEADERBOARD_SIZE)
-    .map((u, i) => `${i + 1}. <@${u.userId}> — ${u.bustTotal}× · ${formatDuration(u.farmed)} farmed`)
+    .map((u, i) => `${i + 1}. <@${u.userId}> — ${formatDuration(u.farmed)} (${percent(u.farmed, u.vc)} farmed) · disconnected ${times(u.bustTotal)}`)
     .join('\n');
 
   const realBoard = realRanking(scoped)
@@ -87,7 +86,7 @@ function groupEmbed({ scope, period, users, userIds }) {
     .setTitle(`🚓 Wrapped Police – ${period.label}`)
     .setDescription(`Showing: **${scope.label}**`)
     .addFields(
-      { name: '🏆 Most wanted', value: leaderboard || 'No farmers caught 🎉' },
+      { name: '🏆 Most farmed time', value: leaderboard || 'No farmed time yet 🎉' },
       { name: '🎙️ Most real time', value: realBoard || 'No real time yet' },
       {
         name: '🚜 The Wrapped lie',
@@ -102,7 +101,7 @@ function groupEmbed({ scope, period, users, userIds }) {
 
 function userEmbed({ scope, period, users, userId }) {
   const u = users.get(userId) ?? blank();
-  const ranked = shameRanking(users);
+  const ranked = farmedRanking(users);
   const rank = ranked.findIndex((r) => r.userId === userId);
 
   const last = u.lastBust
@@ -115,8 +114,8 @@ function userEmbed({ scope, period, users, userId }) {
     .setDescription(scope.label)
     .addFields(
       {
-        name: '🏆 Rank',
-        value: rank >= 0 ? `#${rank + 1} of ${ranked.length} in the server` : 'Not on the list – clean record 😇',
+        name: '🏆 Farmed time rank',
+        value: rank >= 0 ? `#${rank + 1} of ${ranked.length} in the server` : 'Not on the list – no farmed time 😇',
       },
       { name: `👢 Disconnected ${times(u.bustTotal)}`, value: breakdown(u.busts) },
       { name: '🕐 Last disconnect', value: last },
