@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.6.1](https://github.com/askau2003/wrapped-police/compare/v2.6.0...v2.6.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **idle:** stay in the current channel on a tie ([559f20d](https://github.com/askau2003/wrapped-police/commit/559f20d0b95f4668d3038676be728a7b0d2323d8))
+
 ## [2.6.0](https://github.com/askau2003/wrapped-police/compare/v2.5.0...v2.6.0) (2026-12-26)
 
 

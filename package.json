@@ -1,6 +1,6 @@
 {
   "name": "wrapped-police",
-  "version": "2.6.0",
+  "version": "2.6.1",
   "description": "Discord bot that disconnects members who self-mute, self-deafen or stay silent to farm voice hours for their Discord Wrapped.",
   "type": "module",
   "main": "src/index.js",
