@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.6.3](https://github.com/askau2003/wrapped-police/compare/v2.6.2...v2.6.3) (2026-12-30)
+
+
+### Bug Fixes
+
+* **deps:** bump discord.js from 14.28.1 to 14.29.0 in the npm group ([#11](https://github.com/askau2003/wrapped-police/issues/11)) ([d421aaa](https://github.com/askau2003/wrapped-police/commit/d421aaad93400d38129d97c37ea288b3c584225a))
+
 ## [2.6.2](https://github.com/askau2003/wrapped-police/compare/v2.6.1...v2.6.2) (2026-12-30)
 
 
