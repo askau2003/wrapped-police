@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.6.2](https://github.com/askau2003/wrapped-police/compare/v2.6.1...v2.6.2) (2026-12-30)
+
+
+### Bug Fixes
+
+* **idle:** ignore short background noise when judging silence ([23bd415](https://github.com/askau2003/wrapped-police/commit/23bd415421b5ecdeba9505afe2c1ebb997d842f0))
+
 ## [2.6.1](https://github.com/askau2003/wrapped-police/compare/v2.6.0...v2.6.1) (2026-12-26)
 
 
