@@ -2,6 +2,7 @@ import { getVoiceConnection } from '@discordjs/voice';
 import { config, isExempt } from './config.js';
 import { db } from './db.js';
 import { isPaused } from './pause.js';
+import { onSpeech } from './speech.js';
 
 const KINDS = ['mute', 'deaf'];
 const HEARTBEAT_MS = 30_000;
@@ -101,7 +102,7 @@ const silenceEligible = (vs, channelId) =>
 function attachSpeaking(guildId, receiver) {
   if (!receiver?.speaking || listened.has(receiver.speaking)) return;
   listened.add(receiver.speaking);
-  receiver.speaking.on('start', (userId) => {
+  onSpeech(receiver.speaking, (userId) => {
     const key = `${guildId}:${userId}`;
     const entry = silence.get(key);
     if (!entry) return;

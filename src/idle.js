@@ -3,6 +3,7 @@ import { getVoiceConnection, joinVoiceChannel, VoiceConnectionStatus } from '@di
 import { config, isExempt } from './config.js';
 import { enforce } from './enforce.js';
 import { isPaused } from './pause.js';
+import { onSpeech } from './speech.js';
 import { logEvent } from './webhook.js';
 
 const TICK_MS = 5_000;
@@ -50,7 +51,7 @@ function listen(channel) {
 
   if (!wired.has(connection)) {
     wired.add(connection);
-    connection.receiver.speaking.on('start', (userId) => lastSpoke.set(key(guild.id, userId), Date.now()));
+    onSpeech(connection.receiver.speaking, (userId) => lastSpoke.set(key(guild.id, userId), Date.now()));
     connection.on(VoiceConnectionStatus.Disconnected, () => connection.destroy());
     connection.on('error', (error) => logEvent({ level: 'error', title: 'Voice connection error', channel, details: error.message }));
   }

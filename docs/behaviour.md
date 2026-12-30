@@ -11,7 +11,8 @@
 
 Discord only tells a bot who is speaking in the voice channel the bot itself is connected to, and a bot can only be in one voice channel per server. So with `idle` enabled the bot joins the busiest voice channel in each server (ignoring the AFK channel and `EXEMPT_CHANNEL_IDS`), sits there muted, and follows the crowd when another channel gets busier. It picks a channel every 30 seconds and checks for silence every 5 seconds.
 
-- Anyone in that channel who hasn't produced audio for `IDLE_MS` is disconnected.
+- Anyone in that channel who hasn't talked for `IDLE_MS` is disconnected.
+- Only sound lasting `MIN_SPEECH_MS` (2 seconds by default) without a break counts as talking, so clicks and bumps from an open microphone don't reset the clock. Neither does a short reply. The bot measures duration only; it never decodes or records what is said.
 - The silence clock starts when the member joins, or when the bot arrives — nobody is punished for time the bot couldn't hear them.
 - Members in other channels are not checked for silence (the mute/deaf rules still apply everywhere).
 - The bot is visible in the channel it watches.

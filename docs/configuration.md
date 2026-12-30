@@ -8,6 +8,7 @@ All settings are environment variables. [`.env.example`](../.env.example) lists 
 | `WEBHOOK_URL` | empty | Webhook for action logs. Empty = console only. |
 | `WATCH` | `mute,deaf,idle` | Which states trigger the action. `idle` = hasn't talked for `IDLE_MS`. |
 | `IDLE_MS` | `900000` | How long a member may stay silent before being disconnected. |
+| `MIN_SPEECH_MS` | `2000` | How long a sound must last without a break to count as talking. Raise it if background noise still gets through; `0` = any sound counts. |
 | `GUILD_IDS` | empty | Comma-separated server IDs to act in. Empty = all. |
 | `EXEMPT_ROLE_IDS` | empty | Roles that are never touched. |
 | `EXEMPT_USER_IDS` | empty | Users that are never touched. |
